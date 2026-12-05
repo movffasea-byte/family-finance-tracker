@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading, MonthNav } from '../components.jsx';
 import { currentPeriod, useLoad } from '../hooks.js';
+import { currencySymbol } from '../format.js';
 
 function BudgetRow({ category, budget, period, base, onChange, onError }) {
   const [amount, setAmount] = useState(budget ? String(budget.amount) : '');
@@ -42,7 +43,7 @@ function BudgetRow({ category, budget, period, base, onChange, onError }) {
       <form className="budget-form" onSubmit={save}>
         <label>
           {category.name}
-          <input type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder="₦ per month"
+          <input type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder={`${currencySymbol()} per month`}
             value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <button type="submit" className="btn-small" disabled={busy}>{budget ? 'Update' : 'Set'}</button>

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
-import { money } from '../format.js';
+import { money, currencySymbol } from '../format.js';
 
 export const KINDS = [
   ['bill', 'Bill'],
@@ -96,7 +96,7 @@ export default function Pockets() {
   const toggleLock = (p) => run(() => api(`${base}/pockets/${p.id}`, { method: 'PATCH', body: { locked: !p.locked } }));
   const decide = (id, action) => run(() => api(`${base}/pocket-moves/${id}/${action}`, { method: 'POST' }));
   const readyAt = (iso) =>
-    new Date(iso).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' });
+    new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
   const archive = (p) => {
     if (!window.confirm(`Archive the pocket "${p.name}"?`)) return;
@@ -161,7 +161,7 @@ export default function Pockets() {
                           </select>
                         </label>
                         <label>
-                          Amount (₦)
+                          Amount ({currencySymbol()})
                           <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={cover.amount}
                             onChange={(e) => setCover({ ...cover, amount: e.target.value })} />
                         </label>
@@ -279,7 +279,7 @@ export default function Pockets() {
                   </select>
                 </label>
                 <label>
-                  Amount (₦)
+                  Amount ({currencySymbol()})
                   <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={moveForm.amount}
                     onChange={(e) => setMoveForm({ ...moveForm, amount: e.target.value })} />
                 </label>
@@ -314,7 +314,7 @@ export default function Pockets() {
                   </label>
                 )}
                 <label>
-                  Target (₦, optional)
+                  Target ({currencySymbol()}, optional)
                   <input type="number" inputMode="decimal" min="0.01" step="0.01" value={newForm.targetAmount}
                     onChange={(e) => setNewForm({ ...newForm, targetAmount: e.target.value })} />
                 </label>

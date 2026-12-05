@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
-import { money, shortDate } from '../format.js';
+import { money, shortDate, currencySymbol } from '../format.js';
 
 // Goals are goal-kind pockets: they hold real money, show progress, and can have a deadline.
 export default function Goals() {
@@ -83,7 +83,7 @@ export default function Goals() {
             <input required maxLength={60} value={form.name} onChange={set('name')} />
           </label>
           <label>
-            Target (₦)
+            Target ({currencySymbol()})
             <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={form.targetAmount}
               onChange={set('targetAmount')} />
           </label>

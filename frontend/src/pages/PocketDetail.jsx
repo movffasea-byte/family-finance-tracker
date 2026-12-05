@@ -5,7 +5,7 @@ import { Empty, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
 import { money } from '../format.js';
 
-const when = (iso) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 export default function PocketDetail() {
   const { id } = useParams();

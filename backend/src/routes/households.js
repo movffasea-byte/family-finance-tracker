@@ -7,7 +7,7 @@ export default async function householdRoutes(app) {
   // Households the current user belongs to, with their role.
   app.get('/', async (request) => {
     const { rows } = await query(
-      `select h.id, h.name, m.role
+      `select h.id, h.name, h.currency, m.role
          from public.memberships m
          join public.households h on h.id = m.household_id
         where m.user_id = $1

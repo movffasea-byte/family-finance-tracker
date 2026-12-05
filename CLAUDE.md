@@ -1,6 +1,6 @@
 # Family Finance Tracker
 
-Household money tracker (income, expenses, budgets, savings goals) for a family in Nigeria. Amounts are in naira.
+Household money tracker (income, expenses, budgets, savings goals) for families. Each household has one currency (`households.currency`, ISO code; short list in `backend/src/lib/currency.js`, default NGN). The frontend formats money through `src/format.js`, which follows the active household. Currencies without 2 decimals need `lib/split.js` and `lib/bills.js` changed first.
 
 ## Stack
 - `backend/`: Fastify (Node, ESM), `pg` straight to the Supabase Postgres, argon2 password hashes, JWT in an httpOnly cookie.

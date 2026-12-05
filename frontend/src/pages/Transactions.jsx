@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
-import { money, shortDate } from '../format.js';
+import { money, shortDate, currencySymbol } from '../format.js';
 import SplitSheet from '../SplitSheet.jsx';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -80,7 +80,7 @@ export default function Transactions() {
           ))}
         </div>
         <label>
-          Amount (₦)
+          Amount ({currencySymbol()})
           <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={form.amount}
             onChange={set('amount')} />
         </label>

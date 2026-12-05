@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
-import { money } from '../format.js';
+import { money, currencySymbol } from '../format.js';
 
 export default function SplitRules() {
   const { household } = useAuth();
@@ -102,12 +102,12 @@ export default function SplitRules() {
                       <label>
                         {i + 1}. {nameOf(r.pocketId)}
                         <select value={r.method} onChange={(e) => update(i, { method: e.target.value })}>
-                          <option value="fixed">Fixed amount (₦)</option>
+                          <option value="fixed">Fixed amount ({currencySymbol()})</option>
                           <option value="percent">Percent of the rest (%)</option>
                         </select>
                       </label>
                       <label>
-                        {r.method === 'fixed' ? 'Amount (₦)' : 'Percent (%)'}
+                        {r.method === 'fixed' ? 'Amount ({currencySymbol()})' : 'Percent (%)'}
                         <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={r.value}
                           max={r.method === 'percent' ? 100 : undefined}
                           onChange={(e) => update(i, { value: e.target.value })} />
@@ -150,7 +150,7 @@ export default function SplitRules() {
 
       <h2>Preview</h2>
       <label>
-        If this much comes in (₦)
+        If this much comes in ({currencySymbol()})
         <input type="number" inputMode="decimal" min="0" step="0.01" value={sample}
           onChange={(e) => setSample(e.target.value)} />
       </label>

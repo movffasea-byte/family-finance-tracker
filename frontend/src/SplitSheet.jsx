@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from './api.js';
 import { useAuth } from './auth.jsx';
 import { ErrorNote, Loading } from './components.jsx';
-import { money } from './format.js';
+import { money, currencySymbol } from './format.js';
 
 // Shown after income is saved: proposes a split, lets the user edit it, then sends it for
 // approval (members) or approves it straight away (admins).
@@ -68,7 +68,7 @@ export default function SplitSheet({ income, onDone }) {
         <>
           {lines.map((l, i) => (
             <label key={l.pocketId}>
-              {l.name} (₦)
+              {l.name} ({currencySymbol()})
               <input type="number" inputMode="decimal" min="0" step="0.01" value={l.amount}
                 onChange={(e) => edit(i, e.target.value)} />
             </label>

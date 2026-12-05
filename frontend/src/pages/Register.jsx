@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { PasswordField } from '../components.jsx';
+import { CURRENCY_OPTIONS } from '../format.js';
 
 export default function Register() {
   const { user, register } = useAuth();
-  const [form, setForm] = useState({ name: '', householdName: '', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', householdName: '', currency: 'NGN', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -38,6 +39,12 @@ export default function Register() {
           Household name
           <input required maxLength={100} placeholder="The Yang family" value={form.householdName}
             onChange={set('householdName')} />
+        </label>
+        <label>
+          Currency
+          <select value={form.currency} onChange={set('currency')}>
+            {CURRENCY_OPTIONS.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+          </select>
         </label>
         <label>
           Email

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { pool, query } from '../db.js';
 import { sendResetEmail } from '../email.js';
 import { createFailureLimiter } from '../lib/rateLimit.js';
+import { CURRENCIES, DEFAULT_CURRENCY } from '../lib/currency.js';
 
 const RESET_MINUTES = 30;
 const RESET_COOLDOWN_SECONDS = 60;
@@ -41,12 +42,13 @@ export default async function authRoutes(app) {
             ...credentials,
             name: { type: 'string', minLength: 1, maxLength: 100 },
             householdName: { type: 'string', minLength: 1, maxLength: 100 },
+            currency: { type: 'string', enum: CURRENCIES, default: DEFAULT_CURRENCY },
           },
         },
       },
     },
     async (request, reply) => {
-      const { email, password, name, householdName } = request.body;
+      const { email, password, name, householdName, currency } = request.body;
       const passwordHash = await argon2.hash(password);
       const client = await pool.connect();
       try {
@@ -57,8 +59,8 @@ export default async function authRoutes(app) {
         );
         const user = userRes.rows[0];
         const hhRes = await client.query(
-          'insert into public.households (name) values ($1) returning id, name',
-          [householdName],
+          'insert into public.households (name, currency) values ($1, $2) returning id, name, currency',
+          [householdName, currency],
         );
         await client.query(
           "insert into public.memberships (user_id, household_id, role) values ($1, $2, 'admin')",

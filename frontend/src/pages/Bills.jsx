@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
-import { money, shortDate } from '../format.js';
+import { money, shortDate, currencySymbol } from '../format.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const blank = { pocketId: '', name: '', amount: '', frequency: 'monthly', dueDay: '1', dueMonth: '1' };
@@ -129,7 +129,7 @@ export default function Bills() {
             <input required maxLength={100} value={form.name} onChange={set('name')} />
           </label>
           <label>
-            Amount (₦)
+            Amount ({currencySymbol()})
             <input type="number" inputMode="decimal" min="0.01" step="0.01" required value={form.amount}
               onChange={set('amount')} />
           </label>

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { api } from './api.js';
+import { setCurrency } from './format.js';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -39,6 +40,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     loadSession();
   }, []);
+
+  // Money formatting follows the active household. Set before children render so the first paint is right.
+  setCurrency(state.household?.currency);
 
   const login = async (email, password) => {
     await api('/auth/login', { method: 'POST', body: { email, password } });

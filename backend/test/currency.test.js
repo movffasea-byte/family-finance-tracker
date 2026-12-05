@@ -1,0 +1,44 @@
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { migrate, resetDb, buildTestApp, pool } from './helpers.js';
+
+let app;
+before(async () => {
+  await migrate();
+  app = await buildTestApp();
+});
+after(async () => {
+  await app.close();
+  await pool.end();
+});
+beforeEach(resetDb);
+
+const register = (extra = {}) =>
+  app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: { email: 'cur@example.com', password: 'correct-horse-1', name: 'Cur', householdName: 'Cur House', ...extra },
+  });
+
+test('a household defaults to NGN and can be created in another listed currency', async () => {
+  const res = await register();
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.json().household.currency, 'NGN');
+
+  await resetDb();
+  const usd = await register({ currency: 'USD' });
+  assert.equal(usd.statusCode, 201);
+  assert.equal(usd.json().household.currency, 'USD');
+
+  const list = await app.inject({
+    method: 'GET',
+    url: '/households',
+    headers: { cookie: usd.headers['set-cookie'].split(';')[0] },
+  });
+  assert.equal(list.json().households[0].currency, 'USD');
+});
+
+test('a currency outside the short list is refused', async () => {
+  assert.equal((await register({ currency: 'JPY' })).statusCode, 400);
+  assert.equal((await register({ currency: 'usd' })).statusCode, 400);
+});
