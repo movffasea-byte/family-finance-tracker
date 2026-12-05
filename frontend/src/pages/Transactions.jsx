@@ -11,7 +11,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const blank = () => ({ type: 'expense', amount: '', categoryId: '', pocketId: '', description: '', occurredOn: today() });
 
 export default function Transactions() {
-  const { household } = useAuth();
+  const { household, user } = useAuth();
+  const canChange = (t) => household.role === 'admin' || t.createdBy === user?.id;
   const base = `/households/${household.id}`;
   const [filter, setFilter] = useState('');
   const [form, setForm] = useState(blank);
@@ -151,10 +152,12 @@ export default function Transactions() {
                   {t.type === 'income' ? '+' : '−'}{money(t.amount)}
                 </span>
               </div>
-              <button type="button" className="btn-quiet" onClick={() => remove(t.id)}
-                aria-label={`Delete transaction of ${money(t.amount)}`}>
-                Delete
-              </button>
+              {canChange(t) && (
+                <button type="button" className="btn-quiet" onClick={() => remove(t.id)}
+                  aria-label={`Delete transaction of ${money(t.amount)}`}>
+                  Delete
+                </button>
+              )}
             </li>
           ))}
         </ul>
