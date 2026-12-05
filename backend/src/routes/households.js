@@ -1,4 +1,5 @@
-import { query } from '../db.js';
+import { query, withTransaction } from '../db.js';
+import { lockHousehold } from '../lib/ledger.js';
 
 export default async function householdRoutes(app) {
   app.addHook('onRequest', app.authenticate);
@@ -103,18 +104,26 @@ export default async function householdRoutes(app) {
       if (!mine) return reply.code(404).send({ error: 'Household not found' });
       if (mine !== 'admin') return reply.code(403).send({ error: 'Only admins can remove members' });
 
-      const target = await roleOf(userId, id);
-      if (!target) return reply.code(404).send({ error: 'Member not found' });
-      if (target === 'admin') {
-        const admins = await query(
-          "select count(*)::int as n from public.memberships where household_id = $1 and role = 'admin'",
-          [id],
+      // Lock the household so two admins removing each other can't both pass the last-admin check.
+      const out = await withTransaction(async (client) => {
+        await lockHousehold(client, id);
+        const target = await client.query(
+          'select role from public.memberships where user_id = $1 and household_id = $2',
+          [userId, id],
         );
-        if (admins.rows[0].n <= 1)
-          return reply.code(400).send({ error: 'A household needs at least one admin' });
-      }
-      await query('delete from public.memberships where user_id = $1 and household_id = $2', [userId, id]);
-      return reply.code(204).send();
+        if (!target.rowCount) return { code: 404, body: { error: 'Member not found' } };
+        if (target.rows[0].role === 'admin') {
+          const admins = await client.query(
+            "select count(*)::int as n from public.memberships where household_id = $1 and role = 'admin'",
+            [id],
+          );
+          if (admins.rows[0].n <= 1)
+            return { code: 400, body: { error: 'A household needs at least one admin' } };
+        }
+        await client.query('delete from public.memberships where user_id = $1 and household_id = $2', [userId, id]);
+        return { code: 204 };
+      });
+      return reply.code(out.code).send(out.body);
     },
   );
 }

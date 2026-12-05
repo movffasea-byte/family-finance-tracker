@@ -2,9 +2,11 @@ import argon2 from 'argon2';
 import crypto from 'node:crypto';
 import { pool, query } from '../db.js';
 import { sendResetEmail } from '../email.js';
+import { createFailureLimiter } from '../lib/rateLimit.js';
 
 const RESET_MINUTES = 30;
-const MAX_RESETS_PER_HOUR = 3;
+const RESET_COOLDOWN_SECONDS = 60;
+const loginFailures = createFailureLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 const cookieOptions = {
@@ -89,13 +91,20 @@ export default async function authRoutes(app) {
     },
     async (request, reply) => {
       const { email, password } = request.body;
+      const key = email.toLowerCase();
+      if (loginFailures.blocked(key))
+        return reply.code(429).send({ error: 'Too many failed attempts. Wait 15 minutes, or reset your password.' });
       const { rows } = await query(
         'select id, email, name, password_hash from public.users where email = lower($1)',
         [email],
       );
       const user = rows[0];
       const ok = user && (await argon2.verify(user.password_hash, password));
-      if (!ok) return reply.code(401).send({ error: 'Invalid email or password' });
+      if (!ok) {
+        loginFailures.fail(key);
+        return reply.code(401).send({ error: 'Invalid email or password' });
+      }
+      loginFailures.clear(key);
       issueToken(reply, user);
       return { user: { id: user.id, email: user.email, name: user.name } };
     },
@@ -124,10 +133,10 @@ export default async function authRoutes(app) {
 
       const recent = await query(
         `select count(*)::int as n from public.password_resets
-          where user_id = $1 and created_at > now() - interval '1 hour'`,
-        [user.id],
+          where user_id = $1 and created_at > now() - make_interval(secs => $2::int)`,
+        [user.id, RESET_COOLDOWN_SECONDS],
       );
-      if (recent.rows[0].n >= MAX_RESETS_PER_HOUR) return generic;
+      if (recent.rows[0].n > 0) return generic;
 
       const token = crypto.randomBytes(32).toString('base64url');
       await query(

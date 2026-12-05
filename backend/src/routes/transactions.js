@@ -1,5 +1,6 @@
-import { query } from '../db.js';
+import { query, withTransaction } from '../db.js';
 import { requireMember, householdParams, itemParams, uuid } from '../plugins/membership.js';
+import { lockHousehold, readyToAssign } from '../lib/ledger.js';
 
 const fields = {
   type: { type: 'string', enum: ['income', 'expense'] },
@@ -38,6 +39,22 @@ export default async function transactionRoutes(app) {
     );
     return rowCount > 0;
   };
+  // Spending from a locked pocket is an admin decision; members can't use it to dodge the lock.
+  const lockedForMember = async (request, householdId, pocketId) => {
+    if (!pocketId || request.role === 'admin') return false;
+    const { rows } = await query('select locked from public.pockets where id = $1 and household_id = $2', [
+      pocketId,
+      householdId,
+    ]);
+    return Boolean(rows[0]?.locked);
+  };
+  const lockedMsg = { error: 'That pocket is locked. Ask an admin to record this expense.' };
+  const notYours = { error: 'You can only change transactions you added. Ask an admin.' };
+  // Thrown inside a transaction so it rolls back; the error handler sends the message as a 400.
+  const stopsReady = () =>
+    Object.assign(new Error('That would take Ready to assign below zero. Undo the split that used this money first.'), {
+      statusCode: 400,
+    });
   const badPocket = { error: 'That pocket was not found or is archived. Pick another pocket.' };
   const incomeNoPocket = { error: 'Income goes to Ready to assign first. Remove the pocket, then give the money a job on the Pockets page.' };
 
@@ -96,6 +113,7 @@ export default async function transactionRoutes(app) {
         return reply.code(400).send({ error: 'Unknown category' });
       if (b.type === 'income' && b.pocketId) return reply.code(400).send(incomeNoPocket);
       if (!(await pocketOk(householdId, b.pocketId))) return reply.code(400).send(badPocket);
+      if (await lockedForMember(request, householdId, b.pocketId)) return reply.code(403).send(lockedMsg);
       const { rows } = await query(
         `insert into public.transactions
            (household_id, category_id, created_by, type, amount, description, occurred_on, pocket_id)
@@ -121,16 +139,23 @@ export default async function transactionRoutes(app) {
       if (!(await categoryOk(householdId, b.categoryId)))
         return reply.code(400).send({ error: 'Unknown category' });
       const existing = await query(
-        'select type, pocket_id from public.transactions where id = $2 and household_id = $1',
+        'select type, pocket_id, created_by from public.transactions where id = $2 and household_id = $1',
         [householdId, id],
       );
       if (!existing.rowCount) return reply.code(404).send({ error: 'Transaction not found' });
+      if (request.role !== 'admin' && existing.rows[0].created_by !== request.user.sub)
+        return reply.code(403).send(notYours);
       const setPocket = 'pocketId' in b;
       const newType = b.type ?? existing.rows[0].type;
       const newPocket = setPocket ? b.pocketId : existing.rows[0].pocket_id;
       if (newType === 'income' && newPocket) return reply.code(400).send(incomeNoPocket);
       if (setPocket && !(await pocketOk(householdId, b.pocketId))) return reply.code(400).send(badPocket);
-      const { rows } = await query(
+      if (setPocket && (await lockedForMember(request, householdId, b.pocketId)))
+        return reply.code(403).send(lockedMsg);
+      const rows = await withTransaction(async (client) => {
+        await lockHousehold(client, householdId);
+        const before = await readyToAssign(client, householdId);
+        const res = await client.query(
         `update public.transactions set
            type = coalesce($3, type),
            amount = coalesce($4, amount),
@@ -142,17 +167,33 @@ export default async function transactionRoutes(app) {
          returning ${cols}`,
         [householdId, id, b.type ?? null, b.amount ?? null, b.categoryId ?? null, b.description ?? null, b.occurredOn ?? null, setPocket, b.pocketId ?? null],
       );
+        if (res.rows.length && existing.rows[0].type === 'income') {
+          const after = await readyToAssign(client, householdId);
+          if (after < 0 && after < before) throw stopsReady();
+        }
+        return res.rows;
+      });
       if (!rows.length) return reply.code(404).send({ error: 'Transaction not found' });
       return { transaction: rows[0] };
     },
   );
 
   app.delete('/:id', { schema: { params: itemParams } }, async (request, reply) => {
-    const res = await query('delete from public.transactions where id = $2 and household_id = $1', [
-      request.params.householdId,
-      request.params.id,
+    const { householdId, id } = request.params;
+    const found = await query('select created_by from public.transactions where id = $2 and household_id = $1', [
+      householdId,
+      id,
     ]);
-    if (!res.rowCount) return reply.code(404).send({ error: 'Transaction not found' });
+    if (!found.rowCount) return reply.code(404).send({ error: 'Transaction not found' });
+    if (request.role !== 'admin' && found.rows[0].created_by !== request.user.sub)
+      return reply.code(403).send(notYours);
+    await withTransaction(async (client) => {
+      await lockHousehold(client, householdId);
+      const before = await readyToAssign(client, householdId);
+      await client.query('delete from public.transactions where id = $2 and household_id = $1', [householdId, id]);
+      const after = await readyToAssign(client, householdId);
+      if (after < 0 && after < before) throw stopsReady();
+    });
     return reply.code(204).send();
   });
 }

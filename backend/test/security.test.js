@@ -1,0 +1,99 @@
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { migrate, resetDb, buildTestApp, signupAndLogin, addMember, call, pool } from './helpers.js';
+
+let app, admin, member, h, api, memberApi;
+
+before(async () => {
+  await migrate();
+  app = await buildTestApp();
+});
+after(async () => {
+  await app.close();
+  await pool.end();
+});
+beforeEach(async () => {
+  await resetDb();
+  admin = await signupAndLogin(app, 'Admin');
+  h = `/households/${admin.householdId}`;
+  member = await addMember(app, admin.householdId, 'member');
+  api = call(app, admin.cookie);
+  memberApi = call(app, member.cookie);
+});
+
+const tx = (who, body) => who('POST', `${h}/transactions`, body);
+
+test('members can only change or delete their own transactions; admins can change any', async () => {
+  const mine = (await tx(memberApi, { type: 'expense', amount: 500 })).json().transaction;
+  const adminsTx = (await tx(api, { type: 'expense', amount: 700 })).json().transaction;
+
+  assert.equal((await memberApi('PATCH', `${h}/transactions/${adminsTx.id}`, { amount: 1 })).statusCode, 403);
+  assert.equal((await memberApi('DELETE', `${h}/transactions/${adminsTx.id}`)).statusCode, 403);
+  assert.equal((await memberApi('PATCH', `${h}/transactions/${mine.id}`, { amount: 600 })).statusCode, 200);
+  assert.equal((await api('PATCH', `${h}/transactions/${mine.id}`, { amount: 650 })).statusCode, 200);
+  assert.equal((await memberApi('DELETE', `${h}/transactions/${mine.id}`)).statusCode, 204);
+});
+
+test('members cannot charge expenses to a locked pocket; admins can', async () => {
+  const locked = (await api('POST', `${h}/pockets`, { name: 'Savings', kind: 'savings' })).json().pocket;
+  assert.equal(locked.locked, true);
+
+  assert.equal((await tx(memberApi, { type: 'expense', amount: 100, pocketId: locked.id })).statusCode, 403);
+  const own = (await tx(memberApi, { type: 'expense', amount: 100 })).json().transaction;
+  assert.equal((await memberApi('PATCH', `${h}/transactions/${own.id}`, { pocketId: locked.id })).statusCode, 403);
+  assert.equal((await tx(api, { type: 'expense', amount: 100, pocketId: locked.id })).statusCode, 201);
+});
+
+test('deleting or shrinking income cannot push Ready to assign below zero', async () => {
+  const pocket = (await api('POST', `${h}/pockets`, { name: 'Rent', kind: 'bill' })).json().pocket;
+  const inc = (await tx(api, { type: 'income', amount: 1000 })).json().transaction;
+  const move = await api('POST', `${h}/pocket-moves`, { toPocketId: pocket.id, amount: 800 });
+  assert.equal(move.statusCode, 201);
+
+  assert.equal((await api('DELETE', `${h}/transactions/${inc.id}`)).statusCode, 400);
+  assert.equal((await api('PATCH', `${h}/transactions/${inc.id}`, { amount: 500 })).statusCode, 400);
+  assert.equal((await api('PATCH', `${h}/transactions/${inc.id}`, { amount: 900 })).statusCode, 200);
+  const list = (await api('GET', `${h}/transactions`)).json().transactions;
+  assert.equal(list.find((t) => t.id === inc.id).amount, 900);
+});
+
+test('login locks an email after 10 failed attempts, and a reset email has only a 60 second cooldown', async () => {
+  const email = 'lockout@example.com';
+  await app.inject({
+    method: 'POST', url: '/auth/register',
+    payload: { email, password: 'correct-horse-1', name: 'Lock', householdName: 'Lock House' },
+  });
+  const login = (password) =>
+    app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } });
+
+  for (let i = 0; i < 10; i += 1) assert.equal((await login('wrong-password-1')).statusCode, 401);
+  assert.equal((await login('wrong-password-1')).statusCode, 429);
+  assert.equal((await login('correct-horse-1')).statusCode, 429);
+
+  const reset = () => app.inject({ method: 'POST', url: '/auth/forgot-password', payload: { email } });
+  assert.equal((await reset()).statusCode, 200);
+  assert.equal((await reset()).statusCode, 200);
+  const { rows } = await pool.query(
+    "select count(*)::int as n from public.password_resets r join public.users u on u.id = r.user_id where u.email = $1",
+    [email],
+  );
+  assert.equal(rows[0].n, 1);
+});
+
+test('the last admin cannot be removed, even when removals race', async () => {
+  const second = await addMember(app, admin.householdId, 'admin');
+  const secondApi = call(app, second.cookie);
+  const results = await Promise.all([
+    api('DELETE', `${h}/members/${second.userId}`),
+    secondApi('DELETE', `${h}/members/${admin.userId}`),
+  ]);
+  const codes = results.map((r) => r.statusCode).sort();
+  // One removal wins. The other is refused: 400 if it passed the membership check, 404 if its actor was already removed.
+  assert.equal(codes.filter((c) => c === 204).length, 1, `got ${codes}`);
+  assert.ok(codes.includes(400) || codes.includes(404), `got ${codes}`);
+  const { rows } = await pool.query(
+    "select count(*)::int as n from public.memberships where household_id = $1 and role = 'admin'",
+    [admin.householdId],
+  );
+  assert.equal(rows[0].n, 1);
+});
