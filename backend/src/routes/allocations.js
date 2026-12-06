@@ -15,7 +15,9 @@ const allocationSelect = `
          t.amount::float8 as "incomeAmount", t.description as "incomeDescription",
          t.occurred_on::text as "incomeDate",
          (select coalesce(json_agg(json_build_object(
-                   'pocketId', l.pocket_id, 'pocketName', p.name, 'amount', l.amount::float8
+                   'pocketId', l.pocket_id, 'pocketName', p.name, 'amount', l.amount::float8,
+                   'heldAt', p.held_at, 'movedAt', l.moved_at,
+                   'movedByName', (select name from public.users u where u.id = l.moved_by)
                  ) order by p.name), '[]'::json)
             from public.allocation_lines l join public.pockets p on p.id = l.pocket_id
            where l.allocation_id = a.id) as lines
@@ -238,5 +240,39 @@ export default async function allocationRoutes(app) {
       return { body: { allocation: done.rows[0] } };
     });
     return reply.code(out.code ?? 200).send(out.body);
+  });
+
+  // Checklist: record that the owner moved a line's money in their bank. Nothing moves in the app.
+  const lineParams = {
+    type: 'object',
+    required: ['householdId', 'id', 'pocketId'],
+    properties: { householdId: uuid, id: uuid, pocketId: uuid },
+  };
+
+  app.post('/:id/lines/:pocketId/moved', { schema: { params: lineParams } }, async (request, reply) => {
+    const { householdId, id, pocketId } = request.params;
+    const { rows } = await query(
+      `update public.allocation_lines l set moved_at = coalesce(l.moved_at, now()), moved_by = coalesce(l.moved_by, $4)
+         from public.allocations a
+        where l.allocation_id = a.id and a.id = $2 and a.household_id = $1
+          and a.status = 'approved' and l.pocket_id = $3
+        returning l.moved_at as "movedAt"`,
+      [householdId, id, pocketId, request.user.sub],
+    );
+    if (!rows.length) return reply.code(404).send({ error: 'Line not found' });
+    return rows[0];
+  });
+
+  app.delete('/:id/lines/:pocketId/moved', { preHandler: requireAdmin, schema: { params: lineParams } }, async (request, reply) => {
+    const { householdId, id, pocketId } = request.params;
+    const { rowCount } = await query(
+      `update public.allocation_lines l set moved_at = null, moved_by = null
+         from public.allocations a
+        where l.allocation_id = a.id and a.id = $2 and a.household_id = $1
+          and a.status = 'approved' and l.pocket_id = $3`,
+      [householdId, id, pocketId],
+    );
+    if (!rowCount) return reply.code(404).send({ error: 'Line not found' });
+    return reply.code(204).send();
   });
 }

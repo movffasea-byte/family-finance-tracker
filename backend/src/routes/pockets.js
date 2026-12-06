@@ -10,12 +10,13 @@ const fields = {
   sortOrder: { type: 'integer', minimum: -100000, maximum: 100000 },
   deadline: { type: 'string', format: 'date' },
   locked: { type: 'boolean' },
+  heldAt: { type: 'string', maxLength: 80 },
 };
 
 // Savings, emergency and goal pockets start locked, so money can't leave them on impulse.
 const lockedByDefault = (kind) => ['savings', 'emergency', 'goal'].includes(kind);
 const returning = `returning id, name, kind, target_amount::float8 as "targetAmount", sort_order as "sortOrder",
-  deadline::text as deadline, locked`;
+  deadline::text as deadline, locked, held_at as "heldAt"`;
 
 const naira = (n) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const dupName = { error: 'You already have a pocket with that name. Pick another name.' };
@@ -51,11 +52,11 @@ export default async function pocketRoutes(app) {
       const b = request.body;
       try {
         const { rows } = await query(
-          `insert into public.pockets (household_id, name, kind, target_amount, sort_order, deadline, locked)
-           values ($1, $2, $3, $4, $5, $6::date, $7)
+          `insert into public.pockets (household_id, name, kind, target_amount, sort_order, deadline, locked, held_at)
+           values ($1, $2, $3, $4, $5, $6::date, $7, nullif($8, ''))
            ${returning}`,
           [request.params.householdId, b.name.trim(), b.kind, b.targetAmount ?? null, b.sortOrder ?? 0,
-            b.deadline ?? null, b.locked ?? lockedByDefault(b.kind)],
+            b.deadline ?? null, b.locked ?? lockedByDefault(b.kind), b.heldAt?.trim() ?? ''],
         );
         return reply.code(201).send({ pocket: { ...rows[0], balance: 0 } });
       } catch (err) {
@@ -85,11 +86,12 @@ export default async function pocketRoutes(app) {
              target_amount = coalesce($5, target_amount),
              sort_order = coalesce($6, sort_order),
              deadline = coalesce($7::date, deadline),
-             locked = coalesce($8, locked)
+             locked = coalesce($8, locked),
+             held_at = case when $9::text is null then held_at else nullif($9, '') end
            where id = $2 and household_id = $1 and archived_at is null
            ${returning}`,
           [householdId, id, b.name?.trim() ?? null, b.kind ?? null, b.targetAmount ?? null, b.sortOrder ?? null,
-            b.deadline ?? null, b.locked ?? null],
+            b.deadline ?? null, b.locked ?? null, b.heldAt?.trim() ?? null],
         );
         if (!rows.length) return reply.code(404).send({ error: 'Pocket not found' });
         return { pocket: rows[0] };

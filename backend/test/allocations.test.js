@@ -211,3 +211,37 @@ test('non-members get 404 on every Phase 2 endpoint', async () => {
   ];
   for (const res of await Promise.all(calls)) assert.equal(res.statusCode, 404);
 });
+
+test('checklist: any member ticks a line, only an admin undoes it, outsiders get 404', async () => {
+  const rent = await makePocket('Rent');
+  const tx = await income(100000);
+  const id = (await propose(api, [{ pocketId: rent.id, amount: 1000 }], tx.id)).json().allocation.id;
+  const url = `${h}/allocations/${id}/lines/${rent.id}/moved`;
+
+  // Not approved yet: nothing to tick.
+  assert.equal((await memberApi('POST', url)).statusCode, 404);
+  assert.equal((await api('POST', `${h}/allocations/${id}/approve`)).statusCode, 200);
+
+  assert.equal((await outsiderApi('POST', url)).statusCode, 404);
+  assert.equal((await memberApi('POST', url)).statusCode, 200);
+  const line = (await api('GET', `${h}/allocations?status=approved`)).json().allocations[0].lines[0];
+  assert.ok(line.movedAt);
+  assert.equal(line.movedByName, 'member user');
+
+  assert.equal((await memberApi('DELETE', url)).statusCode, 403);
+  assert.equal((await outsiderApi('DELETE', url)).statusCode, 404);
+  assert.equal((await api('DELETE', url)).statusCode, 204);
+  const after = (await api('GET', `${h}/allocations?status=approved`)).json().allocations[0].lines[0];
+  assert.equal(after.movedAt, null);
+});
+
+test('pockets keep an optional where-it-lives label that can be cleared', async () => {
+  const made = await api('POST', `${h}/pockets`, { name: 'Couch', kind: 'goal', heldAt: ' Cowrywise ' });
+  assert.equal(made.json().pocket.heldAt, 'Cowrywise');
+  const id = made.json().pocket.id;
+  assert.equal((await memberApi('PATCH', `${h}/pockets/${id}`, { heldAt: 'x' })).statusCode, 403);
+  const cleared = await api('PATCH', `${h}/pockets/${id}`, { heldAt: '' });
+  assert.equal(cleared.json().pocket.heldAt, null);
+  const plain = await api('POST', `${h}/pockets`, { name: 'Rent', kind: 'bill' });
+  assert.equal(plain.json().pocket.heldAt, null);
+});

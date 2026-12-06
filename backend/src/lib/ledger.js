@@ -28,7 +28,7 @@ const READY_TO_ASSIGN = `(
 export async function pocketBalances(db, householdId) {
   const { rows } = await db.query(
     `select p.id, p.name, p.kind, p.target_amount::float8 as "targetAmount",
-            p.sort_order as "sortOrder", p.locked, p.deadline::text as deadline,
+            p.sort_order as "sortOrder", p.locked, p.deadline::text as deadline, p.held_at as "heldAt",
             ${POCKET_BALANCE}::float8 as balance
        from public.pockets p
       where p.household_id = $1 and p.archived_at is null
