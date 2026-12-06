@@ -49,6 +49,7 @@ a { color: var(--purple); }
 .tab-icon { flex: none; }
 .main { max-width: 720px; margin: 0 auto; padding: 1rem 16px 2rem; }
 .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
+.topbar-link { display: inline-block; padding: 0.6rem 0.5rem; font-weight: 500; }
 .household { margin: 0; font: 700 1rem var(--display); }
 .household-switch { margin: 0; min-height: 40px; width: auto; max-width: 14rem; padding: 0.4rem 0.6rem; font: 700 1rem var(--display); }
 .who { margin: 0; font-size: 0.875rem; color: var(--muted); }

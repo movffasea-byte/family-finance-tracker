@@ -60,6 +60,6 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout, switchHousehold }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ ...state, login, register, logout, switchHousehold, refresh: loadSession }}>{children}</AuthContext.Provider>
   );
 }

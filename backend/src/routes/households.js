@@ -1,5 +1,8 @@
 import { query, withTransaction } from '../db.js';
 import { lockHousehold } from '../lib/ledger.js';
+import { requireMember, requireAdmin } from '../plugins/membership.js';
+import { CURRENCIES } from '../lib/currency.js';
+import { COUNTRIES } from '../lib/countries.js';
 
 export default async function householdRoutes(app) {
   app.addHook('onRequest', app.authenticate);
@@ -7,7 +10,7 @@ export default async function householdRoutes(app) {
   // Households the current user belongs to, with their role.
   app.get('/', async (request) => {
     const { rows } = await query(
-      `select h.id, h.name, h.currency, m.role
+      `select h.id, h.name, h.currency, h.country, h.banks, m.role
          from public.memberships m
          join public.households h on h.id = m.household_id
         where m.user_id = $1
@@ -16,6 +19,41 @@ export default async function householdRoutes(app) {
     );
     return { households: rows };
   });
+
+  // Admin sets where the household lives, its banks and its currency. A currency change only relabels
+  // the existing amounts; nothing is converted.
+  app.patch(
+    '/:householdId/settings',
+    {
+      preHandler: [requireMember, requireAdmin],
+      schema: {
+        params: { type: 'object', required: ['householdId'], properties: { householdId: { type: 'string', format: 'uuid' } } },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            country: { type: 'string', enum: COUNTRIES },
+            currency: { type: 'string', enum: CURRENCIES },
+            banks: { type: 'string', maxLength: 200 },
+          },
+        },
+      },
+    },
+    async (request) => {
+      const b = request.body;
+      const { rows } = await query(
+        `update public.households set
+           country = coalesce($2, country),
+           currency = coalesce($3, currency),
+           banks = case when $4::text is null then banks else nullif($4, '') end
+         where id = $1
+         returning id, name, currency, country, banks`,
+        [request.params.householdId, b.country ?? null, b.currency ?? null, b.banks?.trim() ?? null],
+      );
+      return { household: rows[0] };
+    },
+  );
 
   // Members of a household the caller belongs to.
   app.get(

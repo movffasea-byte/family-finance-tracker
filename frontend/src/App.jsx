@@ -18,6 +18,7 @@ import Transactions from './pages/Transactions.jsx';
 import Budgets from './pages/Budgets.jsx';
 import Goals from './pages/Goals.jsx';
 import Members from './pages/Members.jsx';
+import Settings from './pages/Settings.jsx';
 
 // Nav link to Approvals with a count of splits waiting. Refreshes when the page changes.
 function ApprovalsLink({ householdId }) {
@@ -32,8 +33,13 @@ function ApprovalsLink({ householdId }) {
 
 function Shell() {
   const { user, household, households, switchHousehold, loading, logout } = useAuth();
+  const { pathname } = useLocation();
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
+  // First visit as admin: ask where the household lives before anything else.
+  if (household?.role === 'admin' && !household.country && pathname !== '/settings') {
+    return <Navigate to="/settings" replace />;
+  }
 
   return (
     <div className="shell">
@@ -62,9 +68,12 @@ function Shell() {
             )}
             <p className="who">{user.name}</p>
           </div>
-          <button type="button" className="btn-quiet" onClick={logout}>
-            Log out
-          </button>
+          <div>
+            <NavLink to="/settings" className="topbar-link">Settings</NavLink>
+            <button type="button" className="btn-quiet" onClick={logout}>
+              Log out
+            </button>
+          </div>
         </header>
         {household ? <Outlet /> : <p className="status">This account has no household yet.</p>}
       </main>
@@ -90,6 +99,7 @@ export default function App() {
         <Route path="budgets" element={<Budgets />} />
         <Route path="goals" element={<Goals />} />
         <Route path="members" element={<Members />} />
+        <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

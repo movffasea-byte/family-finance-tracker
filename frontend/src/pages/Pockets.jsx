@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
 import { money, currencySymbol } from '../format.js';
+import { suggestionsFor } from '../savingsApps.js';
 
 export const KINDS = [
   ['bill', 'Bill'],
@@ -266,6 +267,26 @@ export default function Pockets() {
                 })}
               </ul>
             )}
+          </section>
+
+          <section>
+            <h2>Where to keep savings</h2>
+            <p className="sub">
+              Examples only. The app has no partnership with any of them and shows no rates, so check current rates
+              and that the provider is licensed where you live.
+              {household.banks ? ` You told us you use ${household.banks}: ask if it offers a savings or locked account.` : ''}
+            </p>
+            <ul className="rows">
+              {suggestionsFor(household.country).map((s) => (
+                <li key={s.name} className="row">
+                  <span>
+                    {s.name}
+                    <span className="sub">{s.note}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="sub">When you pick one, type its name in "Where it lives" on the pocket.</p>
           </section>
 
           {isAdmin && (
