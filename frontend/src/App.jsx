@@ -2,6 +2,7 @@ import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-rou
 import { useAuth } from './auth.jsx';
 import { api } from './api.js';
 import { Loading } from './components.jsx';
+import Icon from './icons.jsx';
 import { useLoad } from './hooks.js';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
@@ -26,7 +27,7 @@ function ApprovalsLink({ householdId }) {
     [householdId, pathname],
   );
   const n = data?.allocations.length ?? 0;
-  return <NavLink to="/approvals">Approvals{n > 0 ? ` (${n})` : ''}</NavLink>;
+  return <NavLink to="/approvals"><Icon name="approvals" /><span>Approvals{n > 0 ? ` (${n})` : ''}</span></NavLink>;
 }
 
 function Shell() {
@@ -38,15 +39,13 @@ function Shell() {
     <div className="shell">
       <nav className="nav" aria-label="Main">
         <p className="brand">Family Finance</p>
-        <NavLink to="/" end>
-          Home
-        </NavLink>
-        <NavLink to="/pockets">Pockets</NavLink>
-        <NavLink to="/transactions">Transactions</NavLink>
+        <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>
+        <NavLink to="/pockets"><Icon name="pockets" /><span>Pockets</span></NavLink>
+        <NavLink to="/transactions"><Icon name="transactions" /><span>Transactions</span></NavLink>
         <ApprovalsLink householdId={household?.id} />
-        <NavLink to="/budgets">Budgets</NavLink>
-        <NavLink to="/goals">Goals</NavLink>
-        <NavLink to="/members">Members</NavLink>
+        <NavLink to="/budgets"><Icon name="budgets" /><span>Budgets</span></NavLink>
+        <NavLink to="/goals"><Icon name="goals" /><span>Goals</span></NavLink>
+        <NavLink to="/members"><Icon name="members" /><span>Members</span></NavLink>
       </nav>
       <main className="main">
         <header className="topbar">

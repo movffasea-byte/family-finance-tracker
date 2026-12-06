@@ -17,7 +17,7 @@ Household money tracker (income, expenses, budgets, savings goals) for families.
 - Validate request bodies and params with Fastify JSON schema. Return 404 (not 403) for households the caller isn't in.
 - Money is `numeric` in the database and returned as numbers via `::float8`.
 - Frontend pages fetch with `useLoad` and call the backend through `src/api.js`. Every page handles loading, error and empty states. Mobile-first.
-- Design: adire indigo and marigold palette, Bricolage Grotesque headings, Public Sans body, divided rows instead of cards. Keep the indigo balance panel on Home as the one bold element.
+- Design: palette taken from the logo (teal main, purple accent and links, blue progress bars, lime active-tab marker), Bricolage Grotesque headings, Public Sans body, divided rows instead of cards, outline icons on the nav tabs (`src/icons.jsx`). Keep the teal balance panel on Home as the one bold element.
 
 ## Envelope budgeting (plan: `docs/envelope-budgeting-plan.md`)
 - Phase 1 (pockets and the ledger) is built. Pocket balances and Ready to assign are never stored: `backend/src/lib/ledger.js` computes them from `transactions` and `pocket_moves`. Income lands in Ready to assign; expenses may name a `pocketId`.
