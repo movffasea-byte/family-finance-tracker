@@ -10,8 +10,35 @@ export default function Approvals() {
   const isAdmin = household.role === 'admin';
   const base = `/households/${household.id}`;
   const { data, error, loading, reload } = useLoad(() => api(`${base}/allocations?status=proposed`), [household.id]);
+  const done = useLoad(() => api(`${base}/allocations?status=approved&limit=10`), [household.id]);
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [copied, setCopied] = useState('');
+
+  const toMove = (done.data?.allocations ?? []).filter((a) => a.lines.some((l) => !l.movedAt));
+
+  const mark = async (a, l, undo) => {
+    const key = `${a.id}:${l.pocketId}`;
+    setBusyId(key);
+    setActionError('');
+    try {
+      await api(`${base}/allocations/${a.id}/lines/${l.pocketId}/moved`, { method: undo ? 'DELETE' : 'POST' });
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusyId(null);
+      done.reload();
+    }
+  };
+
+  const copy = async (a, l) => {
+    try {
+      await navigator.clipboard.writeText(String(l.amount));
+      setCopied(`${a.id}:${l.pocketId}`);
+    } catch {
+      setActionError('Could not copy. Select the amount and copy it by hand.');
+    }
+  };
 
   const decide = async (id, action) => {
     setBusyId(id);
@@ -67,6 +94,54 @@ export default function Approvals() {
           ))}
         </ul>
       )}
+      <h2>Move it in your bank</h2>
+      {done.loading && <Loading />}
+      {done.error && <ErrorNote message={done.error} onRetry={done.reload} />}
+      {done.data && toMove.length === 0 && <Empty>Nothing to move. Approved splits show up here until you tick each transfer.</Empty>}
+      {toMove.map((a) => (
+        <section key={a.id}>
+          <p className="sub">
+            {a.incomeAmount != null ? `Split of ${money(a.incomeAmount)}` : 'Split'}
+            {a.incomeDescription ? ` · ${a.incomeDescription}` : ''}
+            {' · approved'}
+          </p>
+          <ul className="rows">
+            {a.lines.map((l) => {
+              const key = `${a.id}:${l.pocketId}`;
+              return (
+                <li key={l.pocketId} className="row">
+                  <div className="row-main">
+                    <span>
+                      {l.pocketName}
+                      <span className="sub">
+                        {l.heldAt ? `Keep in ${l.heldAt}` : 'No bank or app set for this pocket'}
+                        {l.movedAt ? ` · Done by ${l.movedByName ?? 'a member'}` : ''}
+                      </span>
+                    </span>
+                    <span>{money(l.amount)}</span>
+                  </div>
+                  <div className="budget-form">
+                    <button type="button" className="btn-quiet" onClick={() => copy(a, l)}
+                      aria-label={`Copy amount for ${l.pocketName}`}>
+                      {copied === key ? 'Copied' : 'Copy amount'}
+                    </button>
+                    {!l.movedAt && (
+                      <button type="button" className="btn-small" disabled={busyId === key} onClick={() => mark(a, l, false)}>
+                        Mark as done
+                      </button>
+                    )}
+                    {l.movedAt && isAdmin && (
+                      <button type="button" className="btn-quiet" disabled={busyId === key} onClick={() => mark(a, l, true)}>
+                        Undo
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </>
   );
 }

@@ -28,7 +28,7 @@ export default function Pockets() {
   const [note, setNote] = useState('');
   const [cover, setCover] = useState(null); // { id, from, amount }
 
-  const [newForm, setNewForm] = useState({ name: '', kind: 'bill', targetAmount: '', deadline: '' });
+  const [newForm, setNewForm] = useState({ name: '', kind: 'bill', targetAmount: '', deadline: '', heldAt: '' });
   const [moveForm, setMoveForm] = useState({ from: '', to: '', amount: '', note: '' });
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -58,9 +58,10 @@ export default function Pockets() {
           kind: newForm.kind,
           ...(newForm.targetAmount && { targetAmount: Number(newForm.targetAmount) }),
           ...(newForm.kind === 'goal' && newForm.deadline && { deadline: newForm.deadline }),
+          ...(newForm.heldAt.trim() && { heldAt: newForm.heldAt.trim() }),
         },
       });
-      setNewForm({ name: '', kind: newForm.kind, targetAmount: '', deadline: '' });
+      setNewForm({ name: '', kind: newForm.kind, targetAmount: '', deadline: '', heldAt: '' });
     });
   };
 
@@ -93,6 +94,11 @@ export default function Pockets() {
     });
   };
 
+  const setHeldAt = (p) => {
+    const value = window.prompt(`Where is the money for ${p.name} kept? Leave empty to clear.`, p.heldAt ?? '');
+    if (value === null) return;
+    run(() => api(`${base}/pockets/${p.id}`, { method: 'PATCH', body: { heldAt: value.trim() } }));
+  };
   const toggleLock = (p) => run(() => api(`${base}/pockets/${p.id}`, { method: 'PATCH', body: { locked: !p.locked } }));
   const decide = (id, action) => run(() => api(`${base}/pocket-moves/${id}/${action}`, { method: 'POST' }));
   const readyAt = (iso) =>
@@ -228,6 +234,7 @@ export default function Pockets() {
                           <span className="sub">
                             {kindLabel(p.kind)}
                             {p.locked ? ' · Locked' : ''}
+                            {p.heldAt ? ` · In ${p.heldAt}` : ''}
                             {p.targetAmount ? ` · target ${money(p.targetAmount)}` : ''}
                           </span>
                         </span>
@@ -243,6 +250,10 @@ export default function Pockets() {
                           <button type="button" className="btn-quiet" disabled={busy} onClick={() => toggleLock(p)}
                             aria-label={`${p.locked ? 'Unlock' : 'Lock'} ${p.name}`}>
                             {p.locked ? 'Unlock' : 'Lock'}
+                          </button>
+                          <button type="button" className="btn-quiet" disabled={busy} onClick={() => setHeldAt(p)}
+                            aria-label={`Set where ${p.name} is kept`}>
+                            Where
                           </button>
                           <button type="button" className="btn-quiet" disabled={busy} onClick={() => archive(p)}
                             aria-label={`Archive ${p.name}`}>
@@ -317,6 +328,11 @@ export default function Pockets() {
                   Target ({currencySymbol()}, optional)
                   <input type="number" inputMode="decimal" min="0.01" step="0.01" value={newForm.targetAmount}
                     onChange={(e) => setNewForm({ ...newForm, targetAmount: e.target.value })} />
+                </label>
+                <label>
+                  Where it lives (optional)
+                  <input maxLength={80} placeholder="e.g. GTBank savings" value={newForm.heldAt}
+                    onChange={(e) => setNewForm({ ...newForm, heldAt: e.target.value })} />
                 </label>
                 <button type="submit" className="btn" disabled={busy}>{busy ? 'Saving…' : 'Add pocket'}</button>
               </form>
