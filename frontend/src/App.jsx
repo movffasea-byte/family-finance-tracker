@@ -55,7 +55,8 @@ function Shell() {
       </nav>
       <main className="main">
         <header className="topbar">
-          <div>
+          <img className="topbar-logo" src="/logo.png" alt="Family Finance Tracker" width="52" height="57" />
+          <div className="topbar-who">
             {households.length > 1 ? (
               <select className="household-switch" aria-label="Household" value={household?.id ?? ''}
                 onChange={(e) => switchHousehold(e.target.value)}>
