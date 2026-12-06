@@ -21,10 +21,17 @@ export function PasswordField({ label, value, onChange, autoComplete, minLength,
   );
 }
 
+// Skeleton rows stand in for the content while it loads. The label is for screen readers.
 export const Loading = ({ label = 'Loading…' }) => (
-  <p className="status" role="status">
-    {label}
-  </p>
+  <div className="skeleton" role="status" aria-busy="true">
+    <span className="sr-only">{label}</span>
+    {[72, 100, 86, 64].map((w, i) => (
+      <div key={i} className="skeleton-row" aria-hidden="true">
+        <span className="skeleton-bar" style={{ width: `${w}%` }} />
+        <span className="skeleton-bar skeleton-short" />
+      </div>
+    ))}
+  </div>
 );
 
 export const ErrorNote = ({ message, onRetry }) => (

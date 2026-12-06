@@ -146,6 +146,18 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .forgot { margin: -0.25rem 0 0.85rem; font-size: 0.9375rem; }
 
 /* Status messages */
+/* Loading skeleton */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skeleton { margin: 1rem 0; }
+.skeleton-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.skeleton-bar {
+  display: block; height: 0.9rem; max-width: 60%; border-radius: 6px;
+  background: linear-gradient(90deg, var(--teal-soft) 25%, #f0f7f6 50%, var(--teal-soft) 75%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.skeleton-short { width: 4.5rem; max-width: none; flex: none; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; } }
 .status { color: var(--muted); margin: 1rem 0; }
 .status.error { color: var(--neg); }
 .status.error p { margin: 0 0 0.25rem; }
