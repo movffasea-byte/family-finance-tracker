@@ -29,6 +29,7 @@ export default function Register() {
 
   return (
     <div className="auth">
+      <img className="auth-logo" src="/logo.png" alt="Family Finance Tracker" width="200" height="218" />
       <h1>Create a household</h1>
       <form onSubmit={submit}>
         <label>

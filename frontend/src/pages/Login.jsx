@@ -26,6 +26,7 @@ export default function Login() {
 
   return (
     <div className="auth">
+      <img className="auth-logo" src="/logo.png" alt="Family Finance Tracker" width="200" height="218" />
       <h1>Log in</h1>
       <form onSubmit={submit}>
         <label>

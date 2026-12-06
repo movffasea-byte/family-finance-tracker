@@ -24,6 +24,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, .brand, .balance-figure { font-family: var(--display); }
+.auth-logo { display: block; width: 200px; max-width: 60%; height: auto; margin: 0 auto 1rem; }
 h1 { font-size: 1.75rem; line-height: 1.15; margin: 0 0 1rem; font-weight: 700; }
 h2 { font-size: 1.125rem; margin: 2rem 0 0.5rem; font-weight: 700; }
 a { color: var(--indigo); }
