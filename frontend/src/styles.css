@@ -16,8 +16,8 @@
   --glass: rgba(255, 255, 255, 0.62);
   --glass-edge: rgba(255, 255, 255, 0.85);
   --glass-shadow: 0 10px 30px rgba(15, 80, 90, 0.12);
-  --display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --body: 'Public Sans', system-ui, sans-serif;
+  --display: 'Syne', system-ui, sans-serif;
+  --body: 'Inter', system-ui, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -36,7 +36,7 @@ body {
 }
 h1, h2, .brand, .balance-figure { font-family: var(--display); }
 .auth-logo { display: block; width: 200px; max-width: 60%; height: auto; margin: 0 auto 1rem; }
-h1 { font-size: 1.75rem; line-height: 1.15; margin: 0 0 1rem; font-weight: 700; }
+h1 { font-size: 1.6rem; line-height: 1.15; margin: 0 0 1rem; font-weight: 800; }
 h2 { font-size: 1.125rem; margin: 2rem 0 0.5rem; font-weight: 700; }
 a { color: var(--purple); }
 :focus-visible { outline: 3px solid var(--purple); outline-offset: 2px; }
@@ -173,7 +173,7 @@ button:disabled { opacity: 0.6; cursor: progress; }
 }
 .stat:hover { transform: translateY(-3px); }
 .stat-label { margin: 0; font-size: 0.875rem; color: var(--muted); }
-.stat-value { margin: 0.15rem 0 0; font: 700 1.5rem var(--display); letter-spacing: -0.01em; }
+.stat-value { margin: 0.15rem 0 0; font: 700 1.3rem var(--display); letter-spacing: -0.01em; }
 .stat-note { margin: 0.15rem 0 0; font-size: 0.8125rem; color: var(--muted); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .rows, .entry, .stat, .auth { background: rgba(255, 255, 255, 0.92); }
