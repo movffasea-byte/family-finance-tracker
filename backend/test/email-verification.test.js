@@ -107,3 +107,16 @@ test('an admin cannot add someone whose email is not confirmed yet', async () =>
   assert.equal(ok.statusCode, 201);
   assert.equal(ok.json().member.email_verified_at, undefined);
 });
+
+test('sign-up is rate limited per address', async () => {
+  process.env.RATE_LIMIT_OFF = '0';
+  try {
+    let last;
+    for (let i = 0; i < 11; i++) {
+      last = await app.inject({ method: 'POST', url: '/auth/register', payload: { email: `rl${i}@example.com`, password: 'correct-horse-1', name: 'R', householdName: 'H' } });
+    }
+    assert.equal(last.statusCode, 429);
+  } finally {
+    process.env.RATE_LIMIT_OFF = '1';
+  }
+});

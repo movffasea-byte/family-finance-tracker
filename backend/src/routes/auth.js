@@ -50,6 +50,7 @@ export default async function authRoutes(app) {
   app.post(
     '/register',
     {
+      config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
       schema: {
         body: {
           type: 'object',
@@ -134,6 +135,7 @@ export default async function authRoutes(app) {
   app.post(
     '/forgot-password',
     {
+      config: { rateLimit: { max: 5, timeWindow: '1 hour' } },
       schema: {
         body: {
           type: 'object',
@@ -178,6 +180,7 @@ export default async function authRoutes(app) {
   app.post(
     '/reset-password',
     {
+      config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
       schema: {
         body: {
           type: 'object',
@@ -230,6 +233,7 @@ export default async function authRoutes(app) {
   app.post(
     '/verify-email',
     {
+      config: { rateLimit: { max: 20, timeWindow: '1 hour' } },
       schema: {
         body: {
           type: 'object',
@@ -267,7 +271,7 @@ export default async function authRoutes(app) {
     },
   );
 
-  app.post('/resend-verification', { onRequest: [app.authenticateAny] }, async (request, reply) => {
+  app.post('/resend-verification', { onRequest: [app.authenticateAny], config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
     const { rows } = await query('select id, email, email_verified_at from public.users where id = $1', [request.user.sub]);
     const user = rows[0];
     if (!user) return reply.code(401).send({ error: 'Not authenticated' });

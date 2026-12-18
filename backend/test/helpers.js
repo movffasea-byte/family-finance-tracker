@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 dotenv.config({ path: path.join(root, '.env.test'), override: true });
 process.env.NODE_ENV = 'test';
+process.env.RATE_LIMIT_OFF ||= '1';
 process.env.JWT_SECRET ||= 'test-only-secret-not-for-real-use-0123456789';
 process.env.CORS_ORIGIN ||= 'http://localhost:5173';
 

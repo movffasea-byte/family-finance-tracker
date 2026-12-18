@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
 import { query } from './db.js';
 import authRoutes from './routes/auth.js';
 import householdRoutes from './routes/households.js';
@@ -17,7 +18,7 @@ import allocationRoutes from './routes/allocations.js';
 import notificationRoutes from './routes/notifications.js';
 
 export function buildApp() {
-  const app = Fastify({ logger: true });
+  const app = Fastify({ logger: true, trustProxy: true });
 
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET is required and must be at least 32 characters');
 
@@ -39,6 +40,8 @@ export function buildApp() {
 
   app.register(cors, { origin: process.env.CORS_ORIGIN, credentials: true });
   app.register(cookie);
+  // Only routes that opt in with config.rateLimit are limited (sign-up, password reset, email resend).
+  app.register(rateLimit, { global: false, allowList: () => process.env.RATE_LIMIT_OFF === '1' });
   app.register(jwt, {
     secret: process.env.JWT_SECRET,
     cookie: { cookieName: 'token', signed: false },
