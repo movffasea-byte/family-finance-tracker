@@ -17,6 +17,18 @@ const subscription = {
 };
 
 // Alerts belong to a user, not a household, so these routes are not under /households.
+// Only the real browser push services: the server will POST to this address, so never an arbitrary URL.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+export function isPushEndpoint(endpoint) {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
+    return PUSH_HOSTS.some((re) => re.test(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
 export default async function notificationRoutes(app) {
   app.addHook('onRequest', app.authenticate);
 
@@ -49,8 +61,9 @@ export default async function notificationRoutes(app) {
   // The public key the browser needs to subscribe. Null when push is not set up on the server.
   app.get('/push-key', async () => ({ publicKey: process.env.VAPID_PUBLIC_KEY || null }));
 
-  app.post('/push-subscription', { schema: { body: subscription } }, async (request) => {
+  app.post('/push-subscription', { schema: { body: subscription } }, async (request, reply) => {
     const { endpoint, keys } = request.body;
+    if (!isPushEndpoint(endpoint)) return reply.code(400).send({ error: 'That is not a supported push service.' });
     await query(
       `insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, $2, $3, $4)
        on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,

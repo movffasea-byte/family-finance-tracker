@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { migrate, resetDb, buildTestApp, call, pool } from './helpers.js';
+import { migrate, resetDb, buildTestApp, call, pool, signupAndLogin } from './helpers.js';
 
 let app;
 
@@ -89,4 +89,21 @@ test('finishing a password reset also verifies the email', async () => {
   const login = await app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'new@example.com', password: 'another-pass-9' } });
   const api = call(app, login.headers['set-cookie'].split(';')[0]);
   assert.equal((await api('GET', '/households')).statusCode, 200);
+});
+
+test('an admin cannot add someone whose email is not confirmed yet', async () => {
+  const admin = await signupAndLogin(app, 'Admin');
+  const res = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: { email: 'late@example.com', password: 'correct-horse-1', name: 'Late', householdName: 'Mine' },
+  });
+  assert.equal(res.statusCode, 201);
+  const api = call(app, admin.cookie);
+  const blocked = await api('POST', `/households/${admin.householdId}/members`, { email: 'late@example.com' });
+  assert.equal(blocked.statusCode, 409);
+  await pool.query("update public.users set email_verified_at = now() where email = 'late@example.com'");
+  const ok = await api('POST', `/households/${admin.householdId}/members`, { email: 'late@example.com' });
+  assert.equal(ok.statusCode, 201);
+  assert.equal(ok.json().member.email_verified_at, undefined);
 });

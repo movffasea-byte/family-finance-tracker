@@ -19,7 +19,7 @@ import notificationRoutes from './routes/notifications.js';
 export function buildApp() {
   const app = Fastify({ logger: true });
 
-  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is required');
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET is required and must be at least 32 characters');
 
   // Log the real error, but never send internals (hosts, IPs, stack details) to clients.
   app.setErrorHandler((error, request, reply) => {
@@ -30,6 +30,11 @@ export function buildApp() {
       return reply.code(status).send({ error: 'Something went wrong on our side. Try again in a moment.' });
     }
     return reply.code(status).send({ error: error.message });
+  });
+
+  // Responses hold private money data: never let a browser or proxy cache them.
+  app.addHook('onSend', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
   });
 
   app.register(cors, { origin: process.env.CORS_ORIGIN, credentials: true });

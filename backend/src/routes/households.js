@@ -109,11 +109,15 @@ export default async function householdRoutes(app) {
       if (!mine) return reply.code(404).send({ error: 'Household not found' });
       if (mine !== 'admin') return reply.code(403).send({ error: 'Only admins can add members' });
 
-      const found = await query('select id, name, email from public.users where email = lower($1)', [
+      const found = await query('select id, name, email, email_verified_at from public.users where email = lower($1)', [
         request.body.email,
       ]);
       if (!found.rowCount)
         return reply.code(404).send({ error: 'No account with that email. Ask them to register first.' });
+
+      if (!found.rows[0].email_verified_at)
+        return reply.code(409).send({ error: 'They need to confirm their email before you can add them.' });
+      delete found.rows[0].email_verified_at;
 
       const added = await query(
         `insert into public.memberships (user_id, household_id, role) values ($1, $2, $3)

@@ -24,7 +24,7 @@ beforeEach(async () => {
   h = `/households/${admin.householdId}`;
   api = call(app, admin.cookie);
   memberApi = call(app, member.cookie);
-  await api('POST', '/notifications/push-subscription', { endpoint: 'https://push.example/admin', keys: { p256dh: 'p', auth: 'a' } });
+  await api('POST', '/notifications/push-subscription', { endpoint: 'https://fcm.googleapis.com/send/admin', keys: { p256dh: 'p', auth: 'a' } });
 });
 
 const mkPocket = async (name = 'Food') => (await api('POST', `${h}/pockets`, { name, kind: 'spending' })).json().pocket;
@@ -37,7 +37,7 @@ test('a member proposing a split alerts the admin once, in app and by push', asy
   assert.equal(list.unreadCount, 1);
   assert.equal(list.notifications[0].type, 'split_proposed');
   assert.equal(pushed.length, 1);
-  assert.equal(pushed[0].endpoint, 'https://push.example/admin');
+  assert.equal(pushed[0].endpoint, 'https://fcm.googleapis.com/send/admin');
   assert.equal((await memberApi('GET', '/notifications')).json().unreadCount, 0);
 });
 
@@ -81,7 +81,14 @@ test('a dead push subscription is removed; subscribe and unsubscribe work', asyn
   await memberApi('POST', `${h}/allocations`, { lines: [{ pocketId: pocket.id, amount: 100 }] });
   const left = await pool.query('select 1 from public.push_subscriptions');
   assert.equal(left.rowCount, 0);
-  await api('POST', '/notifications/push-subscription', { endpoint: 'https://push.example/x', keys: { p256dh: 'p', auth: 'a' } });
-  await api('DELETE', '/notifications/push-subscription', { endpoint: 'https://push.example/x' });
+  await api('POST', '/notifications/push-subscription', { endpoint: 'https://fcm.googleapis.com/send/x', keys: { p256dh: 'p', auth: 'a' } });
+  await api('DELETE', '/notifications/push-subscription', { endpoint: 'https://fcm.googleapis.com/send/x' });
   assert.equal((await pool.query('select 1 from public.push_subscriptions')).rowCount, 0);
+});
+
+test('push subscriptions only accept real push services', async () => {
+  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x']) {
+    const res = await api('POST', '/notifications/push-subscription', { endpoint, keys: { p256dh: 'p', auth: 'a' } });
+    assert.equal(res.statusCode, 400, endpoint);
+  }
 });
