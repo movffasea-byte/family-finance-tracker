@@ -2,8 +2,8 @@ import { query, withTransaction } from '../db.js';
 import { notifyHousehold } from '../lib/notify.js';
 import { requireMember, requireAdmin, householdParams, itemParams } from '../plugins/membership.js';
 import { pocketBalances, readyToAssign, hasFunds, lockHousehold } from '../lib/ledger.js';
+import { householdMoney } from '../lib/currency.js';
 
-const naira = (n) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const readyTime = (d) =>
   d.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Lagos' });
 const moveCols = `id, from_pocket_id as "fromPocketId", to_pocket_id as "toPocketId",
@@ -98,9 +98,10 @@ export default async function pocketMoveRoutes(app) {
 
         const funds = await hasFunds(client, householdId, from, amount);
         if (!funds.ok) {
+          const money = await householdMoney(client, householdId);
           const name = from === null ? 'Ready to assign' : found.find((p) => p.id === from).name;
           return { code: 400, body: {
-            error: `${name} only has ${naira(funds.balance)}. Move less or pick another pocket.`,
+            error: `${name} only has ${money(funds.balance)}. Move less or pick another pocket.`,
           } };
         }
 
@@ -169,9 +170,10 @@ export default async function pocketMoveRoutes(app) {
 
       const funds = await hasFunds(client, householdId, move.fromPocketId, move.amount);
       if (!funds.ok) {
+        const money = await householdMoney(client, householdId);
         const name = pockets.find((p) => p.id === move.fromPocketId).name;
         return { code: 400, body: {
-          error: `${name} only has ${naira(funds.balance)} now. Cancel this withdrawal or move less.`,
+          error: `${name} only has ${money(funds.balance)} now. Cancel this withdrawal or move less.`,
         } };
       }
       await client.query("update public.pocket_moves set status = 'done' where id = $1", [id]);

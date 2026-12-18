@@ -1,5 +1,5 @@
 // The active household's currency. AuthProvider sets it whenever the household changes.
-let currency = 'NGN';
+let currency = 'USD';
 let formatter = null;
 
 export const CURRENCY_OPTIONS = [

@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../db.js';
 import { requireMember, requireAdmin, householdParams, itemParams } from '../plugins/membership.js';
 import { pocketBalances, readyToAssign, hasFunds, lockHousehold } from '../lib/ledger.js';
+import { householdMoney } from '../lib/currency.js';
 
 const kinds = ['bill', 'savings', 'goal', 'emergency', 'spending'];
 const fields = {
@@ -18,7 +19,6 @@ const lockedByDefault = (kind) => ['savings', 'emergency', 'goal'].includes(kind
 const returning = `returning id, name, kind, target_amount::float8 as "targetAmount", sort_order as "sortOrder",
   deadline::text as deadline, locked, held_at as "heldAt"`;
 
-const naira = (n) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const dupName = { error: 'You already have a pocket with that name. Pick another name.' };
 
 export default async function pocketRoutes(app) {
@@ -121,8 +121,9 @@ export default async function pocketRoutes(app) {
       );
       const balance = Number(rows[0].balance);
       if (balance !== 0) {
+        const money = await householdMoney(client, householdId);
         return { code: 400, body: {
-          error: `${found.rows[0].name} still holds ${naira(balance)}. Move it to another pocket before archiving.`,
+          error: `${found.rows[0].name} still holds ${money(balance)}. Move it to another pocket before archiving.`,
         } };
       }
       await client.query('update public.pockets set archived_at = now() where id = $1', [id]);

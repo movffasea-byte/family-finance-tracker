@@ -20,15 +20,15 @@ const register = (extra = {}) =>
     payload: { email: 'cur@example.com', password: 'correct-horse-1', name: 'Cur', householdName: 'Cur House', ...extra },
   });
 
-test('a household defaults to NGN and can be created in another listed currency', async () => {
+test('a household defaults to USD and can be created in another listed currency', async () => {
   const res = await register();
   assert.equal(res.statusCode, 201);
-  assert.equal(res.json().household.currency, 'NGN');
+  assert.equal(res.json().household.currency, 'USD');
 
   await resetDb();
-  const usd = await register({ currency: 'USD' });
+  const usd = await register({ currency: 'NGN' });
   assert.equal(usd.statusCode, 201);
-  assert.equal(usd.json().household.currency, 'USD');
+  assert.equal(usd.json().household.currency, 'NGN');
 
   await pool.query('update public.users set email_verified_at = now()');
   const list = await app.inject({
@@ -36,7 +36,7 @@ test('a household defaults to NGN and can be created in another listed currency'
     url: '/households',
     headers: { cookie: usd.headers['set-cookie'].split(';')[0] },
   });
-  assert.equal(list.json().households[0].currency, 'USD');
+  assert.equal(list.json().households[0].currency, 'NGN');
 });
 
 test('a currency outside the short list is refused', async () => {

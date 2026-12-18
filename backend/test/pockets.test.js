@@ -122,7 +122,7 @@ test('archiving a pocket that still holds money is refused with a clear message'
   await api('POST', `${h}/pocket-moves`, { toPocketId: rent.id, amount: 400 });
   const res = await api('DELETE', `${h}/pockets/${rent.id}`);
   assert.equal(res.statusCode, 400);
-  assert.match(res.json().error, /Rent still holds ₦400/);
+  assert.match(res.json().error, /Rent still holds \$400/);
 });
 
 test('income with a pocketId is rejected, on create and on edit', async () => {

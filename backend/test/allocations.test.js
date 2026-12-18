@@ -115,7 +115,7 @@ test('two simultaneous approvals that together exceed Ready to assign: exactly o
   assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 400]);
   assert.equal(await rta(), 300);
   const failed = results.find((r) => r.statusCode === 400).json();
-  assert.match(failed.error, /short by ₦400/);
+  assert.match(failed.error, /short by \$400/);
 });
 
 test('approval is refused when the split needs more than Ready to assign', async () => {
@@ -124,7 +124,7 @@ test('approval is refused when the split needs more than Ready to assign', async
   const id = (await propose(api, [{ pocketId: rent.id, amount: 800 }])).json().allocation.id;
   const res = await api('POST', `${h}/allocations/${id}/approve`);
   assert.equal(res.statusCode, 400);
-  assert.match(res.json().error, /Ready to assign only has ₦500/);
+  assert.match(res.json().error, /Ready to assign only has \$500/);
   const { rows } = await pool.query('select count(*)::int as n from public.pocket_moves');
   assert.equal(rows[0].n, 0);
 });

@@ -5,8 +5,8 @@ import { readyToAssign, hasFunds, lockHousehold } from '../lib/ledger.js';
 import { proposeSplit } from '../lib/split.js';
 import { loadRules } from './splitRules.js';
 import { monthlyReserve } from '../lib/bills.js';
+import { householdMoney } from '../lib/currency.js';
 
-const naira = (n) => `₦${Number(n).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 
 const allocationSelect = `
   select a.id, a.status::text as status, a.income_transaction_id as "incomeTransactionId",
@@ -206,9 +206,10 @@ export default async function allocationRoutes(app) {
       );
       const funds = await hasFunds(client, householdId, null, sumRows[0].total);
       if (!funds.ok) {
+        const money = await householdMoney(client, householdId);
         const short = sumRows[0].total_num - funds.balance;
         return { code: 400, body: {
-          error: `Ready to assign only has ${naira(funds.balance)}, but this split needs ${naira(sumRows[0].total_num)}. You are short by ${naira(short)}.`,
+          error: `Ready to assign only has ${money(funds.balance)}, but this split needs ${money(sumRows[0].total_num)}. You are short by ${money(short)}.`,
         } };
       }
 

@@ -171,7 +171,7 @@ test('confirming re-checks the balance', async () => {
   assert.equal((await api('POST', `${h}/pocket-moves/${first}/confirm`)).statusCode, 200);
   const res = await api('POST', `${h}/pocket-moves/${second}/confirm`);
   assert.equal(res.statusCode, 400);
-  assert.match(res.json().error, /Savings only has ₦3,000 now/);
+  assert.match(res.json().error, /Savings only has \$3,000\.00 now/);
   assert.equal(balanceOf(await state(), food.id), 7000);
 });
 

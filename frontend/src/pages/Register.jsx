@@ -6,7 +6,7 @@ import { CURRENCY_OPTIONS } from '../format.js';
 
 export default function Register() {
   const { user, register } = useAuth();
-  const [form, setForm] = useState({ name: '', householdName: '', currency: 'NGN', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', householdName: '', currency: 'USD', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
