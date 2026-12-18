@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
+import { query } from './db.js';
 import authRoutes from './routes/auth.js';
 import householdRoutes from './routes/households.js';
 import categoryRoutes from './routes/categories.js';
@@ -37,12 +38,22 @@ export function buildApp() {
     cookie: { cookieName: 'token', signed: false },
   });
 
-  app.decorate('authenticate', async (request, reply) => {
+  // Any signed-in user, verified or not (used for /me and resending the verification email).
+  app.decorate('authenticateAny', async (request, reply) => {
     try {
       await request.jwtVerify();
     } catch {
-      reply.code(401).send({ error: 'Not authenticated' });
+      return reply.code(401).send({ error: 'Not authenticated' });
     }
+  });
+
+  // Signed in AND email verified: every data route uses this.
+  app.decorate('authenticate', async (request, reply) => {
+    await app.authenticateAny(request, reply);
+    if (reply.sent) return;
+    const { rows } = await query('select email_verified_at from public.users where id = $1', [request.user.sub]);
+    if (!rows.length) return reply.code(401).send({ error: 'Not authenticated' });
+    if (!rows[0].email_verified_at) return reply.code(403).send({ error: 'Confirm your email to continue.', code: 'email_not_verified' });
   });
 
   app.get('/health', async () => ({ ok: true }));

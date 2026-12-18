@@ -8,6 +8,7 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
+import VerifyEmail, { VerifyPending } from './pages/VerifyEmail.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import SplitRules from './pages/SplitRules.jsx';
 import Bills from './pages/Bills.jsx';
@@ -32,10 +33,11 @@ function ApprovalsLink({ householdId }) {
 }
 
 function Shell() {
-  const { user, household, households, switchHousehold, loading, logout } = useAuth();
+  const { user, household, households, switchHousehold, loading, logout, refresh } = useAuth();
   const { pathname } = useLocation();
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
+  if (!user.emailVerified) return <VerifyPending user={user} onRefresh={refresh} onLogout={logout} />;
   // First visit as admin: ask where the household lives before anything else.
   if (household?.role === 'admin' && !household.country && pathname !== '/settings') {
     return <Navigate to="/settings" replace />;
@@ -89,6 +91,7 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route element={<Shell />}>
         <Route index element={<Dashboard />} />
         <Route path="pockets" element={<Pockets />} />

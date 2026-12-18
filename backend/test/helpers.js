@@ -55,6 +55,7 @@ export async function signupAndLogin(app, name = 'Test User') {
     payload: { email: `user${counter}@example.com`, password: 'correct-horse-1', name, householdName: 'The Gaba House' },
   });
   if (res.statusCode !== 201) throw new Error(`signup failed: ${res.body}`);
+  await pool.query('update public.users set email_verified_at = now() where id = $1', [res.json().user.id]);
   return { cookie: cookieFrom(res), householdId: res.json().household.id, userId: res.json().user.id };
 }
 

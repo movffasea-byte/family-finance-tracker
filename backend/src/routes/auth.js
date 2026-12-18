@@ -1,12 +1,13 @@
 import argon2 from 'argon2';
 import crypto from 'node:crypto';
 import { pool, query } from '../db.js';
-import { sendResetEmail } from '../email.js';
+import { sendResetEmail, sendVerificationEmail } from '../email.js';
 import { createFailureLimiter } from '../lib/rateLimit.js';
 import { CURRENCIES, DEFAULT_CURRENCY } from '../lib/currency.js';
 
 const RESET_MINUTES = 30;
 const RESET_COOLDOWN_SECONDS = 60;
+const VERIFY_HOURS = 24;
 const loginFailures = createFailureLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -27,6 +28,22 @@ export default async function authRoutes(app) {
   const issueToken = (reply, user) => {
     const token = app.jwt.sign({ sub: user.id }, { expiresIn: '7d' });
     reply.setCookie('token', token, cookieOptions);
+  };
+
+  // Stores a fresh verification token and emails the link. Email failures are logged, not thrown.
+  const sendVerification = async (user, log) => {
+    const token = crypto.randomBytes(32).toString('base64url');
+    await query(
+      `insert into public.email_verifications (user_id, token_hash, expires_at)
+       values ($1, $2, now() + make_interval(hours => $3::int))`,
+      [user.id, hashToken(token), VERIFY_HOURS],
+    );
+    const base = (process.env.APP_URL || process.env.CORS_ORIGIN || '').replace(/\/$/, '');
+    try {
+      await sendVerificationEmail(user.email, `${base}/verify-email?token=${token}`);
+    } catch (err) {
+      log.error(err, 'verification email failed');
+    }
   };
 
   // Creates the user, a household and an admin membership in one transaction.
@@ -68,6 +85,7 @@ export default async function authRoutes(app) {
         );
         await client.query('commit');
         issueToken(reply, user);
+        await sendVerification(user, request.log);
         return reply.code(201).send({ user, household: hhRes.rows[0] });
       } catch (err) {
         await client.query('rollback');
@@ -188,7 +206,11 @@ export default async function authRoutes(app) {
         }
         const userId = found.rows[0].user_id;
         const passwordHash = await argon2.hash(request.body.password);
-        await client.query('update public.users set password_hash = $2 where id = $1', [userId, passwordHash]);
+        // Following a reset link proves the inbox is theirs, so it also verifies the email.
+        await client.query(
+          'update public.users set password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) where id = $1',
+          [userId, passwordHash],
+        );
         await client.query(
           'update public.password_resets set used_at = now() where user_id = $1 and used_at is null',
           [userId],
@@ -205,15 +227,72 @@ export default async function authRoutes(app) {
     },
   );
 
+  app.post(
+    '/verify-email',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['token'],
+          additionalProperties: false,
+          properties: { token: { type: 'string', minLength: 20, maxLength: 200 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        const found = await client.query(
+          `select user_id from public.email_verifications
+            where token_hash = $1 and used_at is null and expires_at > now()
+              for update`,
+          [hashToken(request.body.token)],
+        );
+        if (!found.rowCount) {
+          await client.query('rollback');
+          return reply.code(400).send({ error: 'This confirmation link is invalid or has expired. Log in to get a new one.' });
+        }
+        const userId = found.rows[0].user_id;
+        await client.query('update public.users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [userId]);
+        await client.query('update public.email_verifications set used_at = now() where user_id = $1 and used_at is null', [userId]);
+        await client.query('commit');
+        return { ok: true };
+      } catch (err) {
+        await client.query('rollback').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+  );
+
+  app.post('/resend-verification', { onRequest: [app.authenticateAny] }, async (request, reply) => {
+    const { rows } = await query('select id, email, email_verified_at from public.users where id = $1', [request.user.sub]);
+    const user = rows[0];
+    if (!user) return reply.code(401).send({ error: 'Not authenticated' });
+    if (user.email_verified_at) return { ok: true };
+    const recent = await query(
+      `select count(*)::int as n from public.email_verifications
+        where user_id = $1 and created_at > now() - make_interval(secs => $2::int)`,
+      [user.id, RESET_COOLDOWN_SECONDS],
+    );
+    if (recent.rows[0].n > 0) return reply.code(429).send({ error: 'Wait a minute before asking for another email.' });
+    await sendVerification(user, request.log);
+    return { ok: true };
+  });
+
   app.post('/logout', async (request, reply) => {
     reply.clearCookie('token', { path: '/' });
     return { ok: true };
   });
 
-  app.get('/me', { onRequest: [app.authenticate] }, async (request) => {
-    const { rows } = await query('select id, email, name from public.users where id = $1', [
-      request.user.sub,
-    ]);
+  app.get('/me', { onRequest: [app.authenticateAny] }, async (request, reply) => {
+    const { rows } = await query(
+      'select id, email, name, (email_verified_at is not null) as "emailVerified" from public.users where id = $1',
+      [request.user.sub],
+    );
+    if (!rows.length) return reply.code(401).send({ error: 'Not authenticated' });
     return { user: rows[0] };
   });
 }

@@ -30,6 +30,7 @@ test('a household defaults to NGN and can be created in another listed currency'
   assert.equal(usd.statusCode, 201);
   assert.equal(usd.json().household.currency, 'USD');
 
+  await pool.query('update public.users set email_verified_at = now()');
   const list = await app.inject({
     method: 'GET',
     url: '/households',

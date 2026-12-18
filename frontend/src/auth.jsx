@@ -21,7 +21,8 @@ export function AuthProvider({ children }) {
   const loadSession = async () => {
     try {
       const { user } = await api('/auth/me');
-      const { households } = await api('/households');
+      // Unverified users cannot load households; the app shows the confirm-your-email screen instead.
+      const { households } = user.emailVerified ? await api('/households') : { households: [] };
       setState({ user, households, household: pick(households), loading: false });
     } catch {
       setState({ user: null, households: [], household: null, loading: false });
