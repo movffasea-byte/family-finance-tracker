@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { CURRENCY_OPTIONS } from '../format.js';
 import { COUNTRY_OPTIONS } from '../savingsApps.js';
+import { PushToggle } from './Alerts.jsx';
 
 export default function Settings() {
   const { household, refresh } = useAuth();
@@ -46,6 +47,7 @@ export default function Settings() {
         <p>Currency: {household.currency}</p>
         <p>Banks: {household.banks || 'Not set'}</p>
         <p className="status">Only an admin can change these.</p>
+        <PushToggle />
       </>
     );
   }
@@ -91,6 +93,7 @@ export default function Settings() {
           </button>
         )}
       </form>
+      <PushToggle />
     </>
   );
 }

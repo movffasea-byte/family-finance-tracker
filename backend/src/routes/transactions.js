@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../db.js';
 import { requireMember, householdParams, itemParams, uuid } from '../plugins/membership.js';
-import { lockHousehold, readyToAssign } from '../lib/ledger.js';
+import { lockHousehold, readyToAssign, pocketBalances } from '../lib/ledger.js';
+import { notifyHousehold } from '../lib/notify.js';
 
 const fields = {
   type: { type: 'string', enum: ['income', 'expense'] },
@@ -121,6 +122,16 @@ export default async function transactionRoutes(app) {
          returning ${cols}`,
         [householdId, b.categoryId ?? null, request.user.sub, b.type, b.amount, b.description ?? null, b.occurredOn ?? null, b.pocketId ?? null],
       );
+      if (b.type === 'expense' && b.pocketId) {
+        const pocket = (await pocketBalances({ query }, householdId)).find((p) => p.id === b.pocketId);
+        if (pocket && pocket.balance < 0) {
+          await notifyHousehold(
+            householdId,
+            { type: 'overspent', title: `${pocket.name} is overspent`, body: 'Cover it from another pocket or Ready to assign.', url: `/pockets/${pocket.id}`, key: `overspent:${pocket.id}:${new Date().toISOString().slice(0, 10)}` },
+            { adminsOnly: true, log: request.log },
+          );
+        }
+      }
       return reply.code(201).send({ transaction: rows[0] });
     },
   );

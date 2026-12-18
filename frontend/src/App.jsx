@@ -20,6 +20,7 @@ import Budgets from './pages/Budgets.jsx';
 import Goals from './pages/Goals.jsx';
 import Members from './pages/Members.jsx';
 import Settings from './pages/Settings.jsx';
+import Alerts from './pages/Alerts.jsx';
 
 // Nav link to Approvals with a count of splits waiting. Refreshes when the page changes.
 function ApprovalsLink({ householdId }) {
@@ -30,6 +31,18 @@ function ApprovalsLink({ householdId }) {
   );
   const n = data?.allocations.length ?? 0;
   return <NavLink to="/approvals"><Icon name="approvals" /><span>Approvals{n > 0 ? ` (${n})` : ''}</span></NavLink>;
+}
+
+// Bell in the top bar with the number of unread alerts. Refreshes when the page changes.
+function AlertsLink() {
+  const { pathname } = useLocation();
+  const { data } = useLoad(() => api('/notifications').catch(() => null), [pathname]);
+  const n = data?.unreadCount ?? 0;
+  return (
+    <NavLink to="/alerts" className="topbar-link bell" aria-label={n > 0 ? `Alerts, ${n} unread` : 'Alerts'}>
+      <Icon name="bell" />{n > 0 && <span className="bell-count">{n > 99 ? '99+' : n}</span>}
+    </NavLink>
+  );
 }
 
 function Shell() {
@@ -72,6 +85,7 @@ function Shell() {
             <p className="who">{user.name}</p>
           </div>
           <div>
+            <AlertsLink />
             <NavLink to="/settings" className="topbar-link">Settings</NavLink>
             <button type="button" className="btn-quiet" onClick={logout}>
               Log out
@@ -104,6 +118,7 @@ export default function App() {
         <Route path="goals" element={<Goals />} />
         <Route path="members" element={<Members />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="alerts" element={<Alerts />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,4 +1,5 @@
 import { query, withTransaction } from '../db.js';
+import { notifyHousehold } from '../lib/notify.js';
 import { requireMember, requireAdmin, householdParams, itemParams, uuid } from '../plugins/membership.js';
 import { readyToAssign, hasFunds, lockHousehold } from '../lib/ledger.js';
 import { proposeSplit } from '../lib/split.js';
@@ -142,6 +143,13 @@ export default async function allocationRoutes(app) {
         const created = await client.query(`${allocationSelect} where a.id = $1`, [rows[0].id]);
         return { code: 201, body: { allocation: created.rows[0] } };
       });
+      if (out.code === 201) {
+        await notifyHousehold(
+          householdId,
+          { type: 'split_proposed', title: 'A split is waiting for approval', body: 'Open Approvals to review it.', url: '/approvals', key: `split:${out.body.allocation.id}` },
+          { adminsOnly: true, except: request.user.sub, log: request.log },
+        );
+      }
       return reply.code(out.code ?? 200).send(out.body);
     },
   );

@@ -14,6 +14,7 @@ import pocketRoutes from './routes/pockets.js';
 import pocketMoveRoutes from './routes/pocketMoves.js';
 import splitRuleRoutes from './routes/splitRules.js';
 import allocationRoutes from './routes/allocations.js';
+import notificationRoutes from './routes/notifications.js';
 
 export function buildApp() {
   const app = Fastify({ logger: true });
@@ -59,6 +60,7 @@ export function buildApp() {
   app.get('/health', async () => ({ ok: true }));
   app.register(authRoutes, { prefix: '/auth' });
   app.register(householdRoutes, { prefix: '/households' });
+  app.register(notificationRoutes, { prefix: '/notifications' });
   const scoped = '/households/:householdId';
   app.register(categoryRoutes, { prefix: `${scoped}/categories` });
   app.register(transactionRoutes, { prefix: `${scoped}/transactions` });

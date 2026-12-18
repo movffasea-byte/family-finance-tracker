@@ -6,6 +6,7 @@ const paths = {
   approvals: <><circle cx="12" cy="12" r="8" /><path d="m8.5 12.3 2.4 2.4 4.6-5" /></>,
   budgets: <><path d="M12 4a8 8 0 1 0 8 8h-8z" /><path d="M15 3.3A8 8 0 0 1 20.7 9H15z" /></>,
   goals: <><path d="M6 20V4" /><path d="M6 5h11l-2.5 3.5L17 12H6" /></>,
+  bell: <><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z" /><path d="M10 21a2 2 0 0 0 4 0" /></>,
   members: <><circle cx="9" cy="9" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="10" r="2.3" /><path d="M16.5 14.2a4.6 4.6 0 0 1 4 4.8" /></>,
 };
 

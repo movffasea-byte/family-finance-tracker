@@ -1,4 +1,5 @@
 import { query, withTransaction } from '../db.js';
+import { notifyHousehold } from '../lib/notify.js';
 import { requireMember, requireAdmin, householdParams, itemParams } from '../plugins/membership.js';
 import { pocketBalances, readyToAssign, hasFunds, lockHousehold } from '../lib/ledger.js';
 
@@ -126,6 +127,13 @@ export default async function pocketMoveRoutes(app) {
           pockets: balances.filter((p) => ids.includes(p.id)),
         } };
       });
+      if (out.code === 201 && out.body.message) {
+        await notifyHousehold(
+          householdId,
+          { type: 'withdrawal_pending', title: 'A locked pocket withdrawal is pending', body: 'It can be confirmed after 24 hours. Open Pockets to review it.', url: '/pockets', key: `withdrawal:${out.body.move.id}` },
+          { adminsOnly: true, except: request.user.sub, log: request.log },
+        );
+      }
       return reply.code(out.code ?? 200).send(out.body);
     },
   );
