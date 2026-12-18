@@ -1,7 +1,7 @@
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { api } from './api.js';
-import { Loading } from './components.jsx';
+import { Loading, PullToRefresh } from './components.jsx';
 import Icon from './icons.jsx';
 import { useLoad } from './hooks.js';
 import Login from './pages/Login.jsx';
@@ -58,6 +58,7 @@ function Shell() {
 
   return (
     <div className="shell">
+      <PullToRefresh />
       <nav className="nav" aria-label="Main">
         <p className="brand">Family Finance</p>
         <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>

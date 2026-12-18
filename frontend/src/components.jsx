@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { monthName } from './format.js';
 
 // Password input with a Show/Hide toggle.
@@ -61,6 +61,61 @@ export function MonthNav({ period, onChange }) {
       <button type="button" className="btn-quiet" onClick={() => shift(1)} aria-label="Next month">
         ›
       </button>
+    </div>
+  );
+}
+
+// Pull down from the top of the page to refresh the data on screen (every useLoad reloads).
+export function PullToRefresh() {
+  const [pull, setPull] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const start = useRef(null);
+  const pullRef = useRef(0);
+  const THRESHOLD = 80;
+
+  useEffect(() => {
+    const onStart = (e) => {
+      start.current = window.scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null;
+    };
+    const onMove = (e) => {
+      if (start.current === null) return;
+      const dy = e.touches[0].clientY - start.current;
+      if (dy <= 0 || window.scrollY > 0) {
+        pullRef.current = 0;
+        setPull(0);
+        return;
+      }
+      pullRef.current = Math.min(dy * 0.5, THRESHOLD + 20);
+      setPull(pullRef.current);
+    };
+    const onEnd = () => {
+      const done = pullRef.current >= THRESHOLD;
+      start.current = null;
+      pullRef.current = 0;
+      setPull(0);
+      if (done) {
+        window.dispatchEvent(new Event('app:refresh'));
+        setBusy(true);
+        setTimeout(() => setBusy(false), 800);
+      }
+    };
+    window.addEventListener('touchstart', onStart, { passive: true });
+    window.addEventListener('touchmove', onMove, { passive: true });
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
+    return () => {
+      window.removeEventListener('touchstart', onStart);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onEnd);
+      window.removeEventListener('touchcancel', onEnd);
+    };
+  }, []);
+
+  if (!pull && !busy) return null;
+  const ready = pull >= THRESHOLD;
+  return (
+    <div className="ptr" style={{ transform: `translate(-50%, ${busy ? 12 : pull - 36}px)` }} role="status">
+      {busy ? 'Refreshing…' : ready ? 'Release to refresh' : 'Pull to refresh'}
     </div>
   );
 }

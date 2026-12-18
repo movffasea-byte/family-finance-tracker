@@ -17,6 +17,13 @@ export function useLoad(fn, deps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
 
+  // Pull-to-refresh asks every mounted page to reload its data.
+  useEffect(() => {
+    const again = () => setTick((t) => t + 1);
+    window.addEventListener('app:refresh', again);
+    return () => window.removeEventListener('app:refresh', again);
+  }, []);
+
   return { ...state, reload: () => setTick((t) => t + 1) };
 }
 
