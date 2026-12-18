@@ -7,7 +7,7 @@ import { currentPeriod, useLoad } from '../hooks.js';
 import { money, shortDate } from '../format.js';
 
 export default function Dashboard() {
-  const { household } = useAuth();
+  const { household, user } = useAuth();
   const [period, setPeriod] = useState(currentPeriod);
   const { data, error, loading, reload } = useLoad(
     () => api(`/households/${household.id}/summary?month=${period.month}&year=${period.year}`),
@@ -20,12 +20,17 @@ export default function Dashboard() {
   );
   const bills = useLoad(() => api(`/households/${household.id}/bills/upcoming?days=14`), [household.id]);
   const pending = waiting.data?.allocations.length ?? 0;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const dueBills = bills.data?.bills ?? [];
+  const uncovered = dueBills.filter((b) => !b.funded).length;
 
   const budgeted = data?.categories.filter((c) => c.budget != null) ?? [];
   const unbudgeted = data?.categories.filter((c) => c.budget == null && c.spent > 0) ?? [];
 
   return (
     <>
+      <h1 className="greeting">{greeting}, {user.name.split(' ')[0]}</h1>
       <MonthNav period={period} onChange={setPeriod} />
       {loading && <Loading />}
       {error && <ErrorNote message={error} onRetry={reload} />}
@@ -44,27 +49,30 @@ export default function Dashboard() {
                 <dd>{money(data.expense)}</dd>
               </div>
             </dl>
-            <p className="balance-label">
-              Ready to assign: {money(data.readyToAssign)}
-              {data.readyToAssign > 0 && (
-                <>
-                  {' '}
-                  <Link to="/pockets" className="balance-link">Give it a job →</Link>
-                </>
-              )}
-            </p>
           </section>
 
-          <section aria-label="Safe to spend">
-            <p className="row-main">
-              <span>
-                Safe to spend
-                <span className="sub">What your spending pockets hold, spread over {data.daysLeft} {data.daysLeft === 1 ? 'day' : 'days'} left this month</span>
-              </span>
-              <span className={data.safeToSpend < 0 ? 'neg' : ''}>
-                {money(data.safeToSpend)} · about {money(data.safePerDay)} a day
-              </span>
-            </p>
+          <section className="stats" aria-label="At a glance">
+            <div className="stat">
+              <p className="stat-label">Ready to assign</p>
+              <p className="stat-value">{money(data.readyToAssign)}</p>
+              <p className="stat-note">
+                {data.readyToAssign > 0 ? <Link to="/pockets">Give it a job →</Link> : 'All of it has a job'}
+              </p>
+            </div>
+            <div className="stat">
+              <p className="stat-label">Safe to spend</p>
+              <p className={`stat-value ${data.safeToSpend < 0 ? 'neg' : ''}`}>{money(data.safeToSpend)}</p>
+              <p className="stat-note">
+                About {money(data.safePerDay)} a day, {data.daysLeft} {data.daysLeft === 1 ? 'day' : 'days'} left
+              </p>
+            </div>
+            <div className="stat">
+              <p className="stat-label">Bills in 14 days</p>
+              <p className="stat-value">{dueBills.length}</p>
+              <p className={`stat-note ${uncovered > 0 ? 'neg' : ''}`}>
+                {dueBills.length === 0 ? 'Nothing due' : uncovered > 0 ? `${uncovered} not covered yet` : 'All covered'}
+              </p>
+            </div>
           </section>
 
           {data.overspent.length > 0 && (
