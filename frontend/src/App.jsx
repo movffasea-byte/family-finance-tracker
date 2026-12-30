@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { api } from './api.js';
@@ -99,8 +100,60 @@ function Shell() {
   );
 }
 
+// Launch screen: the logo shows big, then flies into the top-bar logo (a shared element) as the screen fades.
+function Splash() {
+  const { loading } = useAuth();
+  const [phase, setPhase] = useState(() =>
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'gone' : 'show');
+  const startedAt = useRef(Date.now());
+  const logo = useRef(null);
+  const [fly, setFly] = useState(null);
+
+  useEffect(() => {
+    if (phase !== 'show' || loading) return undefined;
+    const wait = Math.max(0, 900 - (Date.now() - startedAt.current));
+    const t = setTimeout(() => {
+      const target = document.querySelector('.topbar-logo')?.getBoundingClientRect();
+      const from = logo.current?.getBoundingClientRect();
+      if (target && from && target.width > 0) {
+        setFly({
+          x: target.left + target.width / 2 - (from.left + from.width / 2),
+          y: target.top + target.height / 2 - (from.top + from.height / 2),
+          scale: target.width / from.width,
+        });
+      }
+      setPhase('leave');
+    }, wait);
+    return () => clearTimeout(t);
+  }, [phase, loading]);
+
+  useEffect(() => {
+    if (phase !== 'leave') return undefined;
+    const t = setTimeout(() => setPhase('gone'), 700);
+    return () => clearTimeout(t);
+  }, [phase]);
+
+  if (phase === 'gone') return null;
+  return (
+    <div className={`splash${phase === 'leave' ? ' splash-leave' : ''}`} aria-hidden="true">
+      <img
+        ref={logo}
+        className="splash-logo"
+        src="/logo.png"
+        alt=""
+        width="140"
+        height="153"
+        style={fly ? { transform: `translate(${fly.x}px, ${fly.y}px) scale(${fly.scale})` } : undefined}
+      />
+      <p className="splash-name">Family Finance</p>
+    </div>
+  );
+}
+
 export default function App() {
   return (
+    <>
+    <Splash />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -123,5 +176,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

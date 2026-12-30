@@ -4,7 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { PasswordField } from '../components.jsx';
 
 export default function Login() {
-  const { user, login } = useAuth();
+  const { user, login, idleOut } = useAuth();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,6 +28,7 @@ export default function Login() {
     <div className="auth">
       <img className="auth-logo" src="/logo.png" alt="Family Finance Tracker" width="200" height="218" />
       <h1>Log in</h1>
+      {idleOut && <p className="status" role="status">You were signed out after 10 minutes of inactivity. Log in again to continue.</p>}
       <form onSubmit={submit}>
         <label>
           Email

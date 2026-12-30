@@ -96,7 +96,7 @@ export function PullToRefresh() {
       if (done) {
         window.dispatchEvent(new Event('app:refresh'));
         setBusy(true);
-        setTimeout(() => setBusy(false), 800);
+        setTimeout(() => setBusy(false), 1100);
       }
     };
     window.addEventListener('touchstart', onStart, { passive: true });
@@ -113,9 +113,21 @@ export function PullToRefresh() {
 
   if (!pull && !busy) return null;
   const ready = pull >= THRESHOLD;
+  const label = busy ? 'Refreshing' : ready ? 'Release to refresh' : 'Pull to refresh';
   return (
-    <div className="ptr" style={{ transform: `translate(-50%, ${busy ? 12 : pull - 36}px)` }} role="status">
-      {busy ? 'Refreshing…' : ready ? 'Release to refresh' : 'Pull to refresh'}
+    <div
+      className={`ptr${busy ? ' ptr-launch' : ready ? ' ptr-ready' : ''}`}
+      style={busy ? undefined : { transform: `translate(-50%, ${pull - 44}px)` }}
+      role="status"
+      aria-label={label}
+    >
+      <svg className="rocket" viewBox="0 0 24 32" width="30" height="40" aria-hidden="true">
+        <path className="rocket-flame" d="M12 24c-2.2 2-2.6 4.6-2 7 .8-1 1.4-1.2 2-3 .6 1.8 1.2 2 2 3 .6-2.4.2-5-2-7z" />
+        <path d="M12 1c3.4 2.8 5 6.6 5 11v8H7v-8c0-4.4 1.6-8.2 5-11z" fill="#fff" stroke="#0b5a54" strokeWidth="1.4" />
+        <circle cx="12" cy="11" r="2.4" fill="#1d6fd6" stroke="#0b5a54" strokeWidth="1.2" />
+        <path d="M7 15l-3.5 4.5V23L7 20.5zM17 15l3.5 4.5V23L17 20.5z" fill="#6d3fc0" />
+      </svg>
+      <span className="ptr-text">{label}</span>
     </div>
   );
 }

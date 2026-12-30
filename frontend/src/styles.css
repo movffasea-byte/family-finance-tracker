@@ -219,11 +219,45 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .alert-item { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .alert-unread { font-weight: 700; }
 
-/* Pull to refresh */
+/* Pull to refresh: a rocket that tilts as you pull and launches on release */
 body { overscroll-behavior-y: contain; }
 .ptr {
-  position: fixed; top: 0; left: 50%; z-index: 50; padding: 0.4rem 0.9rem; border-radius: 999px;
+  position: fixed; top: 0; left: 50%; z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 0.1rem;
+  padding: 0.35rem 0.8rem; border-radius: 20px; pointer-events: none;
   background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  font-size: 0.8125rem; font-weight: 600; pointer-events: none;
 }
+.ptr-text { font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+.rocket { transform: rotate(-12deg); transition: transform 0.2s; }
+.rocket-flame { fill: #f59e0b; opacity: 0.35; transform-origin: 12px 24px; }
+.ptr-ready .rocket { transform: rotate(0); animation: rocket-shake 0.12s linear infinite; }
+.ptr-ready .rocket-flame { opacity: 1; animation: flame 0.15s ease-in-out infinite alternate; }
+.ptr-launch { left: 50%; transform: translate(-50%, 12px); animation: rocket-launch 1s cubic-bezier(0.5, 0, 0.9, 0.4) forwards; }
+.ptr-launch .rocket { transform: rotate(0); }
+.ptr-launch .rocket-flame { opacity: 1; animation: flame 0.1s ease-in-out infinite alternate; }
+@keyframes rocket-shake { 50% { transform: translateX(1.2px) rotate(1deg); } }
+@keyframes flame { to { transform: scaleY(1.5); } }
+@keyframes rocket-launch {
+  0% { transform: translate(-50%, 12px); opacity: 1; }
+  25% { transform: translate(-50%, 18px); opacity: 1; }
+  100% { transform: translate(-50%, -140px); opacity: 0; }
+}
+
+/* Launch splash: logo flies into the top bar */
+.splash {
+  position: fixed; inset: 0; z-index: 100; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+}
+.splash::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; transition: opacity 0.5s ease 0.15s;
+  background:
+    radial-gradient(60rem 40rem at 8% -8%, rgba(15, 118, 110, 0.3), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, rgba(109, 63, 192, 0.24), transparent 60%),
+    radial-gradient(46rem 34rem at 70% 105%, rgba(140, 209, 60, 0.24), transparent 60%),
+    var(--paper);
+}
+.splash-logo { width: 140px; height: auto; transform-origin: center; animation: splash-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; transition: transform 0.6s cubic-bezier(0.6, 0, 0.2, 1); }
+.splash-name { margin: 0; font: 800 1.4rem/1 var(--display); color: var(--teal-deep); transition: opacity 0.25s; }
+.splash-leave { pointer-events: none; }
+.splash-leave::before { opacity: 0; }
+.splash-leave .splash-name { opacity: 0; }
+@keyframes splash-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
