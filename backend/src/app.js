@@ -16,6 +16,7 @@ import pocketMoveRoutes from './routes/pocketMoves.js';
 import splitRuleRoutes from './routes/splitRules.js';
 import allocationRoutes from './routes/allocations.js';
 import notificationRoutes from './routes/notifications.js';
+import bankRoutes from './routes/bank.js';
 
 export function buildApp() {
   const app = Fastify({ logger: true, trustProxy: true });
@@ -79,6 +80,7 @@ export function buildApp() {
   app.register(pocketMoveRoutes, { prefix: `${scoped}/pocket-moves` });
   app.register(splitRuleRoutes, { prefix: `${scoped}/split-rules` });
   app.register(allocationRoutes, { prefix: `${scoped}/allocations` });
+  app.register(bankRoutes, { prefix: `${scoped}/bank` });
 
   return app;
 }

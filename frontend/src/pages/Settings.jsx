@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { CURRENCY_OPTIONS } from '../format.js';
 import { COUNTRY_OPTIONS } from '../savingsApps.js';
 import { PushToggle } from './Alerts.jsx';
+import BankConnect from './BankConnect.jsx';
 
 export default function Settings() {
   const { household, refresh } = useAuth();
@@ -93,6 +94,7 @@ export default function Settings() {
           </button>
         )}
       </form>
+      <BankConnect />
       <PushToggle />
     </>
   );

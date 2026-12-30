@@ -11,6 +11,7 @@ export default function Approvals() {
   const base = `/households/${household.id}`;
   const { data, error, loading, reload } = useLoad(() => api(`${base}/allocations?status=proposed`), [household.id]);
   const done = useLoad(() => api(`${base}/allocations?status=approved&limit=10`), [household.id]);
+  const deposits = useLoad(() => (isAdmin ? api(`${base}/bank/deposits`) : Promise.resolve(null)), [household.id]);
   const [actionError, setActionError] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [copied, setCopied] = useState('');
@@ -53,9 +54,42 @@ export default function Approvals() {
     }
   };
 
+  const decideDeposit = async (id, action) => {
+    setBusyId(id);
+    setActionError('');
+    try {
+      await api(`${base}/bank/deposits/${id}/${action}`, { method: 'POST' });
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusyId(null);
+      deposits.reload();
+    }
+  };
+
   return (
     <>
       <h1>Approvals</h1>
+      {deposits.data && deposits.data.deposits.length > 0 && (
+        <section>
+          <h2>New deposits</h2>
+          <p className="sub">Read from the bank. Approve to add it as income, then split it.</p>
+          <ul className="rows">
+            {deposits.data.deposits.map((d) => (
+              <li key={d.id} className="row">
+                <div className="row-main">
+                  <span>{d.description ?? 'Deposit'}<span className="sub">{d.occurredOn}</span></span>
+                  <span>{money(d.amount)}</span>
+                </div>
+                <div className="budget-form">
+                  <button type="button" className="btn-small" disabled={busyId === d.id} onClick={() => decideDeposit(d.id, 'approve')}>Approve as income</button>
+                  <button type="button" className="btn-quiet" disabled={busyId === d.id} onClick={() => decideDeposit(d.id, 'dismiss')}>Dismiss</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {loading && <Loading />}
       {error && <ErrorNote message={error} onRetry={reload} />}
       {actionError && <p className="field-error" role="alert">{actionError}</p>}
