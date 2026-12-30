@@ -2,6 +2,9 @@ import 'dotenv/config';
 import { buildApp } from './app.js';
 import { startBillAlerts } from './lib/billAlerts.js';
 import { startBankSync } from './lib/bankSync.js';
+import { initSentry } from './lib/sentry.js';
+
+initSentry();
 
 const app = buildApp();
 

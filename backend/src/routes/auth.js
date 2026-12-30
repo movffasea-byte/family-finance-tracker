@@ -26,7 +26,7 @@ const credentials = {
 
 export default async function authRoutes(app) {
   const issueToken = (reply, user) => {
-    const token = app.jwt.sign({ sub: user.id }, { expiresIn: '7d' });
+    const token = app.jwt.sign({ sub: user.id, tv: user.token_version ?? 0 }, { expiresIn: '7d' });
     reply.setCookie('token', token, cookieOptions);
   };
 
@@ -116,7 +116,7 @@ export default async function authRoutes(app) {
       if (loginFailures.blocked(key))
         return reply.code(429).send({ error: 'Too many failed attempts. Wait 15 minutes, or reset your password.' });
       const { rows } = await query(
-        'select id, email, name, password_hash from public.users where email = lower($1)',
+        'select id, email, name, password_hash, token_version from public.users where email = lower($1)',
         [email],
       );
       const user = rows[0];
@@ -211,7 +211,7 @@ export default async function authRoutes(app) {
         const passwordHash = await argon2.hash(request.body.password);
         // Following a reset link proves the inbox is theirs, so it also verifies the email.
         await client.query(
-          'update public.users set password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) where id = $1',
+          'update public.users set password_hash = $2, token_version = token_version + 1, email_verified_at = coalesce(email_verified_at, now()) where id = $1',
           [userId, passwordHash],
         );
         await client.query(
@@ -287,6 +287,13 @@ export default async function authRoutes(app) {
   });
 
   app.post('/logout', async (request, reply) => {
+    reply.clearCookie('token', { path: '/' });
+    return { ok: true };
+  });
+
+  // Ends every session on every device (this one too).
+  app.post('/logout-all', { onRequest: [app.authenticateAny] }, async (request, reply) => {
+    await query('update public.users set token_version = token_version + 1 where id = $1', [request.user.sub]);
     reply.clearCookie('token', { path: '/' });
     return { ok: true };
   });

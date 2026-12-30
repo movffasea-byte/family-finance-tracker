@@ -120,3 +120,17 @@ test('sign-up is rate limited per address', async () => {
     process.env.RATE_LIMIT_OFF = '1';
   }
 });
+
+test('a password reset or log out everywhere ends older sessions', async () => {
+  const { cookie } = await signupAndLogin(app, 'Sess');
+  const api = call(app, cookie);
+  assert.equal((await api('GET', '/auth/me')).statusCode, 200);
+  const out = await api('POST', '/auth/logout-all');
+  assert.equal(out.statusCode, 200);
+  assert.equal((await api('GET', '/auth/me')).statusCode, 401);
+});
+
+test('health/ready checks the database', async () => {
+  const res = await app.inject({ method: 'GET', url: '/health/ready' });
+  assert.equal(res.statusCode, 200);
+});

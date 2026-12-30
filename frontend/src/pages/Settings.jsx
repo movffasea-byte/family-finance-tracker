@@ -7,6 +7,24 @@ import { COUNTRY_OPTIONS } from '../savingsApps.js';
 import { PushToggle } from './Alerts.jsx';
 import BankConnect from './BankConnect.jsx';
 
+function SignOutEverywhere() {
+  const { logout } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!window.confirm('Log out on every device, including this one?')) return;
+    setBusy(true);
+    await api('/auth/logout-all', { method: 'POST' }).catch(() => {});
+    await logout();
+  };
+  return (
+    <section>
+      <h2>Sessions</h2>
+      <p className="sub">Lost a phone or used a shared computer? End every session, then log in again here.</p>
+      <button type="button" className="btn-quiet" disabled={busy} onClick={go}>Log out of all devices</button>
+    </section>
+  );
+}
+
 export default function Settings() {
   const { household, refresh } = useAuth();
   const navigate = useNavigate();
@@ -49,6 +67,7 @@ export default function Settings() {
         <p>Banks: {household.banks || 'Not set'}</p>
         <p className="status">Only an admin can change these.</p>
         <PushToggle />
+        <SignOutEverywhere />
       </>
     );
   }
@@ -96,6 +115,7 @@ export default function Settings() {
       </form>
       <BankConnect />
       <PushToggle />
+      <SignOutEverywhere />
     </>
   );
 }

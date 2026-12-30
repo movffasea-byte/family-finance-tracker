@@ -17,6 +17,7 @@ import splitRuleRoutes from './routes/splitRules.js';
 import allocationRoutes from './routes/allocations.js';
 import notificationRoutes from './routes/notifications.js';
 import bankRoutes from './routes/bank.js';
+import { reportError } from './lib/sentry.js';
 
 export function buildApp() {
   const app = Fastify({ logger: true, trustProxy: true });
@@ -26,8 +27,10 @@ export function buildApp() {
   // Log the real error, but never send internals (hosts, IPs, stack details) to clients.
   app.setErrorHandler((error, request, reply) => {
     const status = error.statusCode ?? 500;
-    if (status >= 500) request.log.error(error);
-    else request.log.warn(error.message);
+    if (status >= 500) {
+      request.log.error(error);
+      reportError(error);
+    } else request.log.warn(error.message);
     if (status >= 500) {
       return reply.code(status).send({ error: 'Something went wrong on our side. Try again in a moment.' });
     }
@@ -49,24 +52,38 @@ export function buildApp() {
   });
 
   // Any signed-in user, verified or not (used for /me and resending the verification email).
+  // The token carries the user's token_version; bumping it (password reset, log out everywhere) ends every older session.
   app.decorate('authenticateAny', async (request, reply) => {
     try {
       await request.jwtVerify();
     } catch {
       return reply.code(401).send({ error: 'Not authenticated' });
     }
+    const { rows } = await query('select email_verified_at, token_version from public.users where id = $1', [request.user.sub]);
+    if (!rows.length || (request.user.tv ?? 0) !== rows[0].token_version) {
+      return reply.code(401).send({ error: 'Not authenticated' });
+    }
+    request.emailVerified = Boolean(rows[0].email_verified_at);
   });
 
   // Signed in AND email verified: every data route uses this.
   app.decorate('authenticate', async (request, reply) => {
     await app.authenticateAny(request, reply);
     if (reply.sent) return;
-    const { rows } = await query('select email_verified_at from public.users where id = $1', [request.user.sub]);
-    if (!rows.length) return reply.code(401).send({ error: 'Not authenticated' });
-    if (!rows[0].email_verified_at) return reply.code(403).send({ error: 'Confirm your email to continue.', code: 'email_not_verified' });
+    if (!request.emailVerified) return reply.code(403).send({ error: 'Confirm your email to continue.', code: 'email_not_verified' });
   });
 
   app.get('/health', async () => ({ ok: true }));
+  // For uptime monitors: also proves the database answers.
+  app.get('/health/ready', async (request, reply) => {
+    try {
+      await query('select 1');
+      return { ok: true };
+    } catch (err) {
+      request.log.error(err);
+      return reply.code(503).send({ ok: false });
+    }
+  });
   app.register(authRoutes, { prefix: '/auth' });
   app.register(householdRoutes, { prefix: '/households' });
   app.register(notificationRoutes, { prefix: '/notifications' });
