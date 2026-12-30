@@ -259,5 +259,6 @@ body { overscroll-behavior-y: contain; }
 .splash-name { margin: 0; font: 800 1.4rem/1 var(--display); color: var(--teal-deep); transition: opacity 0.25s; }
 .splash-leave { pointer-events: none; }
 .splash-leave::before { opacity: 0; }
+.splash-fade .splash-logo { opacity: 0; transform: scale(0.9); transition: opacity 0.4s, transform 0.4s; }
 .splash-leave .splash-name { opacity: 0; }
 @keyframes splash-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }

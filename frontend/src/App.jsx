@@ -135,7 +135,7 @@ function Splash() {
 
   if (phase === 'gone') return null;
   return (
-    <div className={`splash${phase === 'leave' ? ' splash-leave' : ''}`} aria-hidden="true">
+    <div className={`splash${phase === 'leave' ? ' splash-leave' : ''}${phase === 'leave' && !fly ? ' splash-fade' : ''}`} aria-hidden="true">
       <img
         ref={logo}
         className="splash-logo"
