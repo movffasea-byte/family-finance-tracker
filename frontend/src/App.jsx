@@ -24,45 +24,85 @@ import Settings from './pages/Settings.jsx';
 import Alerts from './pages/Alerts.jsx';
 import Profile from './pages/Profile.jsx';
 
-// One icon in the side rail. The label shows as a tooltip and is read out by screen readers.
-function RailLink({ to, end, icon, label, count = 0, className }) {
-  return (
-    <NavLink to={to} end={end} className={className} title={label} aria-label={count > 0 ? `${label}, ${count} waiting` : label}>
-      <Icon name={icon} />
-      {count > 0 && <span className="bell-count">{count > 99 ? '99+' : count}</span>}
-    </NavLink>
-  );
-}
+const MONEY_PATHS = ['/pockets', '/transactions', '/approvals', '/budgets', '/goals', '/bills', '/split-rules'];
+const HOUSEHOLD_PATHS = ['/members', '/settings'];
+const groupFor = (pathname) =>
+  MONEY_PATHS.some((p) => pathname.startsWith(p)) ? 'money' : HOUSEHOLD_PATHS.some((p) => pathname.startsWith(p)) ? 'household' : null;
 
-// The person's own photo (or initial) as the profile link.
-function ProfileLink({ user }) {
-  return (
-    <NavLink to="/profile" className="rail-profile" title="Profile" aria-label="Profile">
-      <Avatar person={user} size={32} />
-    </NavLink>
-  );
-}
-
-// Approvals icon with a count of splits waiting. Refreshes when the page changes.
-function ApprovalsLink({ householdId }) {
+// Splits waiting for approval. Refreshes when the page changes.
+function useApprovalsCount(householdId) {
   const { pathname } = useLocation();
   const { data } = useLoad(
     () => (householdId ? api(`/households/${householdId}/allocations?status=proposed`) : Promise.resolve(null)),
     [householdId, pathname],
   );
-  return <RailLink to="/approvals" icon="approvals" label="Approvals" count={data?.allocations.length ?? 0} />;
+  return data?.allocations.length ?? 0;
 }
 
-// Bell in the side rail with the number of unread alerts. Refreshes when the page changes.
-function AlertsLink() {
+// Unread alerts. Refreshes when the page changes.
+function useUnreadCount() {
   const { pathname } = useLocation();
   const { data } = useLoad(() => api('/notifications').catch(() => null), [pathname]);
-  return <RailLink to="/alerts" icon="bell" label="Alerts" count={data?.unreadCount ?? 0} />;
+  return data?.unreadCount ?? 0;
+}
+
+const Count = ({ n }) => (n > 0 ? <span className="nav-count">{n > 99 ? '99+' : n}</span> : null);
+
+function MenuLink({ to, end, icon, label, count = 0, className = '' }) {
+  return (
+    <NavLink to={to} end={end} className={`nav-item ${className}`}>
+      <Icon name={icon} />
+      <span className="nav-label">{label}</span>
+      <Count n={count} />
+    </NavLink>
+  );
+}
+
+// An accordion group: the title toggles its pages. A count on the title keeps a waiting item visible while closed.
+function MenuGroup({ id, icon, title, open, onToggle, count = 0, children }) {
+  return (
+    <div className={`nav-group${open ? ' nav-group-open' : ''}`}>
+      <button type="button" className="nav-item nav-group-title" aria-expanded={open} aria-controls={`nav-sub-${id}`} onClick={onToggle}>
+        <Icon name={icon} />
+        <span className="nav-label">{title}</span>
+        {!open && <Count n={count} />}
+        <svg className="nav-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+      </button>
+      <div id={`nav-sub-${id}`} className="nav-sub" aria-hidden={!open}>
+        <div className="nav-sub-inner">{children}</div>
+      </div>
+    </div>
+  );
 }
 
 function Shell() {
   const { user, household, households, switchHousehold, loading, logout, refresh } = useAuth();
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [group, setGroup] = useState(() => groupFor(pathname));
+  const menuRef = useRef(null);
+  const approvals = useApprovalsCount(household?.id);
+  const unread = useUnreadCount();
+
+  // Going to a page closes the phone menu and opens the group that page belongs to.
+  useEffect(() => {
+    setMenuOpen(false);
+    const g = groupFor(pathname);
+    if (g) setGroup(g);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setMenuOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    menuRef.current?.focus();
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [menuOpen]);
+
   if (loading) return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
   if (!user.emailVerified) return <VerifyPending user={user} onRefresh={refresh} onLogout={logout} />;
@@ -70,30 +110,41 @@ function Shell() {
   if (household?.role === 'admin' && !household.country && pathname !== '/settings') {
     return <Navigate to="/settings" replace />;
   }
+  const toggle = (id) => setGroup((g) => (g === id ? null : id));
 
   return (
     <div className="shell">
       <PullToRefresh />
-      <nav className="nav" aria-label="Main">
-        <RailLink to="/transactions" icon="plus" label="Add a transaction" className="rail-add" />
-        <div className="rail-group">
-          <RailLink to="/" end icon="home" label="Home" />
-          <RailLink to="/pockets" icon="pockets" label="Pockets" />
-          <RailLink to="/transactions" icon="transactions" label="Transactions" />
-          <ApprovalsLink householdId={household?.id} />
-          <RailLink to="/budgets" icon="budgets" label="Budgets" />
-          <RailLink to="/goals" icon="goals" label="Goals" />
-          <RailLink to="/members" icon="members" label="Members" />
-        </div>
-        <div className="rail-group rail-end">
-          <AlertsLink />
-          <ProfileLink user={user} />
-          <RailLink to="/settings" icon="settings" label="Settings" />
-          <button type="button" className="rail-btn" onClick={logout} title="Log out" aria-label="Log out"><Icon name="logout" /></button>
-        </div>
+      {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+      <nav id="sidemenu" ref={menuRef} tabIndex={-1} className={`nav${menuOpen ? ' nav-open' : ''}`} aria-label="Main">
+        <NavLink to="/profile" className="nav-me">
+          <Avatar person={user} size={44} />
+          <span className="nav-me-text">
+            <span className="nav-me-name">{user.name}</span>
+            <span className="nav-me-sub">{household?.name ?? 'No household'}</span>
+          </span>
+        </NavLink>
+        <NavLink to="/transactions" className="nav-add"><Icon name="plus" /><span>Add a transaction</span></NavLink>
+        <MenuLink to="/" end icon="home" label="Home" />
+        <MenuGroup id="money" icon="pockets" title="Money" open={group === 'money'} onToggle={() => toggle('money')} count={approvals}>
+          <MenuLink to="/pockets" icon="pockets" label="Pockets" />
+          <MenuLink to="/transactions" icon="transactions" label="Transactions" />
+          <MenuLink to="/approvals" icon="approvals" label="Approvals" count={approvals} />
+          <MenuLink to="/budgets" icon="budgets" label="Budgets" />
+          <MenuLink to="/goals" icon="goals" label="Goals" />
+        </MenuGroup>
+        <MenuGroup id="household" icon="members" title="Household" open={group === 'household'} onToggle={() => toggle('household')}>
+          <MenuLink to="/members" icon="members" label="Members" />
+          <MenuLink to="/settings" icon="settings" label="Settings" />
+        </MenuGroup>
+        <MenuLink to="/alerts" icon="bell" label="Alerts" count={unread} />
+        <button type="button" className="nav-item nav-logout" onClick={logout}><Icon name="logout" /><span className="nav-label">Log out</span></button>
       </nav>
       <main className="main">
         <header className="topbar">
+          <button type="button" className="menu-btn" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="sidemenu" onClick={() => setMenuOpen(true)}>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
           <img className="topbar-logo" src="/logo.png" alt="Family Finance Tracker" width="52" height="57" />
           <div className="topbar-who">
             {households.length > 1 ? (
