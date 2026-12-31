@@ -319,3 +319,13 @@ body { overscroll-behavior-y: contain; }
   .shell { grid-template-columns: 72px minmax(0, 1fr); }
   .main { padding: 1.5rem 2rem 3rem; }
 }
+
+/* Profile photo */
+.avatar-img { object-fit: cover; background: var(--teal-soft); }
+.avatar-xl { border-radius: 50%; }
+.nav a.rail-profile { border-radius: 50%; width: 40px; height: 40px; }
+.nav a.rail-profile .avatar { border-radius: 50%; }
+.nav a.rail-profile.active { outline: 2px solid var(--teal); outline-offset: 1px; background: none; }
+.profile { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; margin: 0.5rem 0 1.25rem; text-align: center; }
+.profile-name { margin: 0.5rem 0 0; font: 800 1.25rem var(--display); }
+.profile .budget-form { justify-content: center; }

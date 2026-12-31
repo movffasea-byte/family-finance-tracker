@@ -131,3 +131,13 @@ export function PullToRefresh() {
     </div>
   );
 }
+
+// Profile photo, or the person's initial when they have none.
+export function Avatar({ person, size = 40, className = '' }) {
+  const style = { width: size, height: size, fontSize: size * 0.4 };
+  return person?.avatar ? (
+    <img className={`avatar avatar-img ${className}`} style={style} src={person.avatar} alt="" />
+  ) : (
+    <span className={`avatar ${className}`} style={style} aria-hidden="true">{(person?.name ?? '?').charAt(0).toUpperCase()}</span>
+  );
+}

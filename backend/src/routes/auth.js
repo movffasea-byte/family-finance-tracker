@@ -291,6 +291,30 @@ export default async function authRoutes(app) {
     return { ok: true };
   });
 
+  // Profile photo: a small square JPEG as a data URL. Only the signed-in user can set or clear their own.
+  const MAX_AVATAR_BYTES = 100 * 1024;
+  const jpegDataUrl = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/;
+  app.put(
+    '/avatar',
+    {
+      onRequest: [app.authenticate],
+      schema: { body: { type: 'object', required: ['image'], additionalProperties: false, properties: { image: { type: 'string', maxLength: 150000 } } } },
+    },
+    async (request, reply) => {
+      const m = jpegDataUrl.exec(request.body.image);
+      const bytes = m ? Buffer.from(m[1], 'base64') : null;
+      const isJpeg = bytes && bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      if (!isJpeg) return reply.code(400).send({ error: 'Choose a JPEG or PNG photo.' });
+      if (bytes.length > MAX_AVATAR_BYTES) return reply.code(400).send({ error: 'That photo is too large.' });
+      await query('update public.users set avatar = $2 where id = $1', [request.user.sub, request.body.image]);
+      return { ok: true };
+    },
+  );
+  app.delete('/avatar', { onRequest: [app.authenticate] }, async (request) => {
+    await query('update public.users set avatar = null where id = $1', [request.user.sub]);
+    return { ok: true };
+  });
+
   // Ends every session on every device (this one too).
   app.post('/logout-all', { onRequest: [app.authenticateAny] }, async (request, reply) => {
     await query('update public.users set token_version = token_version + 1 where id = $1', [request.user.sub]);
@@ -300,7 +324,7 @@ export default async function authRoutes(app) {
 
   app.get('/me', { onRequest: [app.authenticateAny] }, async (request, reply) => {
     const { rows } = await query(
-      'select id, email, name, (email_verified_at is not null) as "emailVerified" from public.users where id = $1',
+      'select id, email, name, avatar, (email_verified_at is not null) as "emailVerified" from public.users where id = $1',
       [request.user.sub],
     );
     if (!rows.length) return reply.code(401).send({ error: 'Not authenticated' });

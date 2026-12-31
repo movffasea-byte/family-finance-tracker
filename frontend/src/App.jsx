@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { api } from './api.js';
-import { Loading, PullToRefresh } from './components.jsx';
+import { Avatar, Loading, PullToRefresh } from './components.jsx';
 import Icon from './icons.jsx';
 import { useLoad } from './hooks.js';
 import Login from './pages/Login.jsx';
@@ -22,6 +22,7 @@ import Goals from './pages/Goals.jsx';
 import Members from './pages/Members.jsx';
 import Settings from './pages/Settings.jsx';
 import Alerts from './pages/Alerts.jsx';
+import Profile from './pages/Profile.jsx';
 
 // One icon in the side rail. The label shows as a tooltip and is read out by screen readers.
 function RailLink({ to, end, icon, label, count = 0, className }) {
@@ -29,6 +30,15 @@ function RailLink({ to, end, icon, label, count = 0, className }) {
     <NavLink to={to} end={end} className={className} title={label} aria-label={count > 0 ? `${label}, ${count} waiting` : label}>
       <Icon name={icon} />
       {count > 0 && <span className="bell-count">{count > 99 ? '99+' : count}</span>}
+    </NavLink>
+  );
+}
+
+// The person's own photo (or initial) as the profile link.
+function ProfileLink({ user }) {
+  return (
+    <NavLink to="/profile" className="rail-profile" title="Profile" aria-label="Profile">
+      <Avatar person={user} size={32} />
     </NavLink>
   );
 }
@@ -77,6 +87,7 @@ function Shell() {
         </div>
         <div className="rail-group rail-end">
           <AlertsLink />
+          <ProfileLink user={user} />
           <RailLink to="/settings" icon="settings" label="Settings" />
           <button type="button" className="rail-btn" onClick={logout} title="Log out" aria-label="Log out"><Icon name="logout" /></button>
         </div>
@@ -177,6 +188,7 @@ export default function App() {
         <Route path="members" element={<Members />} />
         <Route path="settings" element={<Settings />} />
         <Route path="alerts" element={<Alerts />} />
+        <Route path="profile" element={<Profile />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

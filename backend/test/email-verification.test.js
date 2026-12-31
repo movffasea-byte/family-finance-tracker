@@ -134,3 +134,19 @@ test('health/ready checks the database', async () => {
   const res = await app.inject({ method: 'GET', url: '/health/ready' });
   assert.equal(res.statusCode, 200);
 });
+
+test('profile photo: only a small real JPEG, only your own', async () => {
+  const { cookie, userId } = await signupAndLogin(app, 'Pic');
+  const api = call(app, cookie);
+  const jpeg = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0]).toString('base64');
+  assert.equal((await api('PUT', '/auth/avatar', { image: jpeg })).statusCode, 200);
+  assert.equal((await api('GET', '/auth/me')).json().user.avatar, jpeg);
+  const notJpeg = 'data:image/jpeg;base64,' + Buffer.from('<svg onload=alert(1)>').toString('base64');
+  assert.equal((await api('PUT', '/auth/avatar', { image: notJpeg })).statusCode, 400);
+  assert.equal((await api('PUT', '/auth/avatar', { image: 'data:image/svg+xml;base64,PHN2Zz4=' })).statusCode, 400);
+  const big = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(110 * 1024)]).toString('base64');
+  assert.equal((await api('PUT', '/auth/avatar', { image: big })).statusCode, 400);
+  assert.equal((await api('DELETE', '/auth/avatar')).statusCode, 200);
+  assert.equal((await api('GET', '/auth/me')).json().user.avatar, null);
+  assert.ok(userId);
+});

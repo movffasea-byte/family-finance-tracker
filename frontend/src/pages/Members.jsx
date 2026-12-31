@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { ErrorNote, Loading } from '../components.jsx';
+import { Avatar, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
 
 export default function Members() {
@@ -51,7 +51,7 @@ export default function Members() {
             <li key={m.id} className="row tx">
               <div className="row-main">
                 <span className="lead">
-                  <span className="avatar" aria-hidden="true">{m.name.charAt(0).toUpperCase()}</span>
+                  <Avatar person={m} />
                   <span>
                     {m.name}{m.id === user.id ? ' (you)' : ''}
                     <span className="sub">{m.email}</span>

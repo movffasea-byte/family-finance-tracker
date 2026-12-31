@@ -102,7 +102,7 @@ export default async function householdRoutes(app) {
       );
       if (!mine.rowCount) return reply.code(404).send({ error: 'Household not found' });
       const { rows } = await query(
-        `select u.id, u.name, u.email, m.role, m.joined_at
+        `select u.id, u.name, u.email, u.avatar, m.role, m.joined_at
            from public.memberships m
            join public.users u on u.id = m.user_id
           where m.household_id = $1
