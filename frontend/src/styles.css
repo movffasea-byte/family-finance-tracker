@@ -40,22 +40,8 @@ h2 { font-size: 1.125rem; margin: 2rem 0 0.5rem; font-weight: 700; }
 a { color: var(--purple); }
 :focus-visible { outline: 3px solid var(--purple); outline-offset: 2px; }
 
-/* Layout: bottom tab bar on phones, left rail on wide screens */
-.shell { min-height: 100vh; padding-bottom: 6rem; }
-.nav {
-  position: fixed; inset: auto 0.5rem 0.5rem 0.5rem; z-index: 10;
-  display: flex; overflow-x: auto; border-radius: 24px; padding: 0.25rem;
-  background: rgba(11, 90, 84, 0.92); box-shadow: 0 12px 32px rgba(11, 60, 70, 0.3);
-}
-.nav .brand { display: none; }
-.nav a {
-  flex: 1 0 auto; min-width: 4.25rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
-  padding: 0.6rem 0.5rem 0.55rem; color: #e6f5f3; text-decoration: none; font-weight: 500; font-size: 0.6875rem;
-  border-radius: 18px;
-}
-.nav a.active { color: var(--teal-deep); background: #fff; }
 .tab-icon { flex: none; }
-.main { max-width: 720px; margin: 0 auto; padding: 1rem 16px 2rem; }
+.main { max-width: 720px; margin: 0 auto; padding: 1rem 14px 2rem; }
 .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
 .topbar-logo { flex: none; width: 52px; height: auto; margin-right: 0.75rem; }
 .topbar-who { flex: 1; min-width: 0; }
@@ -64,16 +50,6 @@ a { color: var(--purple); }
 .household-switch { margin: 0; min-height: 40px; width: auto; max-width: 14rem; padding: 0.4rem 0.6rem; font: 700 1rem var(--display); }
 .who { margin: 0; font-size: 0.875rem; color: var(--muted); }
 
-@media (min-width: 900px) {
-  .shell { display: grid; grid-template-columns: 248px 1fr; padding-bottom: 0; }
-  .nav {
-    position: sticky; top: 1rem; height: calc(100vh - 2rem); inset: auto; flex-direction: column;
-    margin: 1rem 0 1rem 1rem; padding: 1.5rem 0.75rem; align-self: start; border-radius: 28px; overflow-y: auto;
-  }
-  .nav .brand { display: block; margin: 0 0.75rem 1.5rem; color: #fff; font-size: 1.25rem; font-weight: 700; }
-  .nav a { flex-direction: row; gap: 0.75rem; min-width: 0; text-align: left; padding: 0.7rem 1rem; border-radius: 999px; font-size: 1rem; }
-  .main { margin: 0; padding: 1.5rem 2rem 3rem; width: 100%; }
-}
 
 /* The one bold element: the month balance, over a resist-dye pattern */
 .balance {
@@ -266,11 +242,6 @@ body { overscroll-behavior-y: contain; }
 .splash-logo, .topbar-logo, .auth-logo { border-radius: 22%; }
 
 /* Fintech restyle: flat white surfaces, white tab bar, colored pocket cards, green deposit card */
-@media (max-width: 899px) {
-  .nav { inset: auto 0 0 0; border-radius: 0; padding: 0.2rem 0.25rem calc(0.2rem + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--glass-edge); box-shadow: 0 -4px 16px rgba(16, 26, 26, 0.05); }
-  .nav a { color: var(--muted); }
-  .nav a.active { color: var(--teal); background: var(--teal-soft); font-weight: 700; }
-}
 .section-head { display: flex; justify-content: space-between; align-items: baseline; }
 .section-head a { font-weight: 600; text-decoration: none; }
 
@@ -312,22 +283,7 @@ body { overscroll-behavior-y: contain; }
 .pcard .btn-quiet { color: #fff; padding: 0.4rem 0.45rem; min-height: 40px; font-size: 0.875rem; opacity: 0.9; }
 .pcard :focus-visible { outline-color: #fff; }
 
-/* Center + button in the phone tab bar, avatars, More page */
-.nav-plus { display: none; }
-@media (max-width: 899px) {
-  .nav-desk { display: none; }
-  .nav { justify-content: space-around; overflow: visible; }
-  .nav a { flex: 1 1 0; min-width: 0; }
-  .nav a.nav-plus {
-    display: flex; flex: none; width: 3.5rem; height: 3.5rem; min-width: 3.5rem; margin: -1.1rem 0.25rem 0; padding: 0;
-    align-items: center; justify-content: center; border-radius: 50%; background: var(--teal); color: #fff;
-    box-shadow: 0 8px 18px rgba(15, 118, 110, 0.4); border: 4px solid #fff;
-  }
-  .nav a.nav-plus.active { background: var(--teal-deep); color: #fff; }
-  .nav a.nav-plus .tab-icon { width: 26px; height: 26px; }
-  .shell { padding-bottom: 5.5rem; }
-}
-@media (min-width: 900px) { .nav-mob { display: none; } }
+/* Avatars and list links */
 .lead { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
 .avatar {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem;
@@ -337,3 +293,29 @@ body { overscroll-behavior-y: contain; }
 .more-link { display: flex; align-items: center; gap: 0.85rem; color: var(--ink); text-decoration: none; font-weight: 600; }
 .more-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 14px; background: var(--teal-soft); color: var(--teal-deep); }
 .pcard small { font: 500 0.75rem var(--body); opacity: 0.85; }
+
+/* Icon rail: a slim column of icons down the left edge, on every screen size */
+.shell { display: grid; grid-template-columns: 60px minmax(0, 1fr); min-height: 100vh; }
+.nav {
+  position: sticky; top: 0; z-index: 10; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 0 calc(0.75rem + env(safe-area-inset-bottom));
+  background: #fff; border-right: 1px solid var(--glass-edge); overflow-y: auto; scrollbar-width: none;
+}
+.rail-group { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+.rail-end { margin-top: auto; }
+.nav a, .nav .rail-btn {
+  position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 14px; background: none; color: var(--muted); cursor: pointer; text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.nav a:hover, .nav .rail-btn:hover { background: #f0f4f5; color: var(--ink); }
+.nav a.active { background: var(--teal-soft); color: var(--teal-deep); }
+.nav a.rail-add { margin-bottom: 0.6rem; background: var(--teal); color: #fff; box-shadow: 0 6px 14px rgba(15, 118, 110, 0.35); }
+.nav a.rail-add:hover { background: var(--teal-deep); color: #fff; }
+.nav a.rail-add.active { background: var(--teal-deep); color: #fff; }
+.nav .bell-count { top: 2px; right: 0; }
+.nav :focus-visible { outline-offset: 0; }
+@media (min-width: 900px) {
+  .shell { grid-template-columns: 72px minmax(0, 1fr); }
+  .main { padding: 1.5rem 2rem 3rem; }
+}

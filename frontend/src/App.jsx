@@ -22,29 +22,32 @@ import Goals from './pages/Goals.jsx';
 import Members from './pages/Members.jsx';
 import Settings from './pages/Settings.jsx';
 import Alerts from './pages/Alerts.jsx';
-import More from './pages/More.jsx';
 
-// Nav link to Approvals with a count of splits waiting. Refreshes when the page changes.
+// One icon in the side rail. The label shows as a tooltip and is read out by screen readers.
+function RailLink({ to, end, icon, label, count = 0, className }) {
+  return (
+    <NavLink to={to} end={end} className={className} title={label} aria-label={count > 0 ? `${label}, ${count} waiting` : label}>
+      <Icon name={icon} />
+      {count > 0 && <span className="bell-count">{count > 99 ? '99+' : count}</span>}
+    </NavLink>
+  );
+}
+
+// Approvals icon with a count of splits waiting. Refreshes when the page changes.
 function ApprovalsLink({ householdId }) {
   const { pathname } = useLocation();
   const { data } = useLoad(
     () => (householdId ? api(`/households/${householdId}/allocations?status=proposed`) : Promise.resolve(null)),
     [householdId, pathname],
   );
-  const n = data?.allocations.length ?? 0;
-  return <NavLink to="/approvals"><Icon name="approvals" /><span>Approvals{n > 0 ? ` (${n})` : ''}</span></NavLink>;
+  return <RailLink to="/approvals" icon="approvals" label="Approvals" count={data?.allocations.length ?? 0} />;
 }
 
-// Bell in the top bar with the number of unread alerts. Refreshes when the page changes.
+// Bell in the side rail with the number of unread alerts. Refreshes when the page changes.
 function AlertsLink() {
   const { pathname } = useLocation();
   const { data } = useLoad(() => api('/notifications').catch(() => null), [pathname]);
-  const n = data?.unreadCount ?? 0;
-  return (
-    <NavLink to="/alerts" className="topbar-link bell" aria-label={n > 0 ? `Alerts, ${n} unread` : 'Alerts'}>
-      <Icon name="bell" />{n > 0 && <span className="bell-count">{n > 99 ? '99+' : n}</span>}
-    </NavLink>
-  );
+  return <RailLink to="/alerts" icon="bell" label="Alerts" count={data?.unreadCount ?? 0} />;
 }
 
 function Shell() {
@@ -62,16 +65,21 @@ function Shell() {
     <div className="shell">
       <PullToRefresh />
       <nav className="nav" aria-label="Main">
-        <p className="brand">Family Finance</p>
-        <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>
-        <NavLink to="/pockets"><Icon name="pockets" /><span>Pockets</span></NavLink>
-        <NavLink to="/transactions" className="nav-plus nav-mob" aria-label="Add a transaction"><Icon name="plus" /></NavLink>
-        <NavLink to="/transactions" className="nav-desk"><Icon name="transactions" /><span>Transactions</span></NavLink>
-        <ApprovalsLink householdId={household?.id} />
-        <NavLink to="/budgets" className="nav-desk"><Icon name="budgets" /><span>Budgets</span></NavLink>
-        <NavLink to="/goals" className="nav-desk"><Icon name="goals" /><span>Goals</span></NavLink>
-        <NavLink to="/members" className="nav-desk"><Icon name="members" /><span>Members</span></NavLink>
-        <NavLink to="/more" className="nav-mob"><Icon name="more" /><span>More</span></NavLink>
+        <RailLink to="/transactions" icon="plus" label="Add a transaction" className="rail-add" />
+        <div className="rail-group">
+          <RailLink to="/" end icon="home" label="Home" />
+          <RailLink to="/pockets" icon="pockets" label="Pockets" />
+          <RailLink to="/transactions" icon="transactions" label="Transactions" />
+          <ApprovalsLink householdId={household?.id} />
+          <RailLink to="/budgets" icon="budgets" label="Budgets" />
+          <RailLink to="/goals" icon="goals" label="Goals" />
+          <RailLink to="/members" icon="members" label="Members" />
+        </div>
+        <div className="rail-group rail-end">
+          <AlertsLink />
+          <RailLink to="/settings" icon="settings" label="Settings" />
+          <button type="button" className="rail-btn" onClick={logout} title="Log out" aria-label="Log out"><Icon name="logout" /></button>
+        </div>
       </nav>
       <main className="main">
         <header className="topbar">
@@ -88,13 +96,6 @@ function Shell() {
               <p className="household">{household?.name ?? 'No household'}</p>
             )}
             <p className="who">{user.name}</p>
-          </div>
-          <div>
-            <AlertsLink />
-            <NavLink to="/settings" className="topbar-link">Settings</NavLink>
-            <button type="button" className="btn-quiet" onClick={logout}>
-              Log out
-            </button>
           </div>
         </header>
         {household ? <Outlet /> : <p className="status">This account has no household yet.</p>}
@@ -176,7 +177,6 @@ export default function App() {
         <Route path="members" element={<Members />} />
         <Route path="settings" element={<Settings />} />
         <Route path="alerts" element={<Alerts />} />
-        <Route path="more" element={<More />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
