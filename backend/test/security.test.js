@@ -71,8 +71,12 @@ test('login locks an email after 10 failed attempts, and a reset email has only 
   assert.equal((await login('correct-horse-1')).statusCode, 429);
 
   const reset = () => app.inject({ method: 'POST', url: '/auth/forgot-password', payload: { email } });
+  // The reply is immediate; the lookup and email run after it, so give them a moment to finish.
+  const settle = () => new Promise((r) => setTimeout(r, 400));
   assert.equal((await reset()).statusCode, 200);
+  await settle();
   assert.equal((await reset()).statusCode, 200);
+  await settle();
   const { rows } = await pool.query(
     "select count(*)::int as n from public.password_resets r join public.users u on u.id = r.user_id where u.email = $1",
     [email],
@@ -96,4 +100,23 @@ test('the last admin cannot be removed, even when removals race', async () => {
     [admin.householdId],
   );
   assert.equal(rows[0].n, 1);
+});
+
+test('money amounts are capped and limited to two decimals', async () => {
+  const base = { type: 'income', date: '2026-12-31' };
+  const huge = await api('POST', `${h}/transactions`, { ...base, amount: 1e308 });
+  assert.equal(huge.statusCode, 400);
+  const fine = await api('POST', `${h}/transactions`, { ...base, amount: 12.345 });
+  assert.equal(fine.statusCode, 400);
+});
+
+test('a member can leave a household, and logging out revokes the session', async () => {
+  const m = await addMember(app, admin.householdId, 'member');
+  const mApi = call(app, m.cookie);
+  assert.equal((await mApi('DELETE', `${h}/members/${m.userId}`)).statusCode, 204);
+  assert.equal((await mApi('GET', `${h}/transactions`)).statusCode, 404);
+
+  const out = await app.inject({ method: 'POST', url: '/auth/logout', headers: { cookie: m.cookie } });
+  assert.equal(out.statusCode, 200);
+  assert.equal((await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie: m.cookie } })).statusCode, 401);
 });

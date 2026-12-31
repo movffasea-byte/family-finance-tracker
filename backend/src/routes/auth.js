@@ -9,6 +9,8 @@ const RESET_MINUTES = 30;
 const RESET_COOLDOWN_SECONDS = 60;
 const VERIFY_HOURS = 24;
 const loginFailures = createFailureLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
+// Verified against when the email is unknown, so a miss takes as long as a hit.
+const DUMMY_HASH = await argon2.hash('not-a-real-password');
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 const cookieOptions = {
@@ -101,6 +103,7 @@ export default async function authRoutes(app) {
   app.post(
     '/login',
     {
+      config: { rateLimit: { max: 60, timeWindow: '15 minutes' } },
       schema: {
         body: {
           type: 'object',
@@ -120,7 +123,7 @@ export default async function authRoutes(app) {
         [email],
       );
       const user = rows[0];
-      const ok = user && (await argon2.verify(user.password_hash, password));
+      const ok = await argon2.verify(user ? user.password_hash : DUMMY_HASH, password).then((m) => m && Boolean(user));
       if (!ok) {
         loginFailures.fail(key);
         return reply.code(401).send({ error: 'Invalid email or password' });
@@ -146,34 +149,28 @@ export default async function authRoutes(app) {
       },
     },
     async (request) => {
-      const generic = { ok: true };
-      const found = await query('select id, email from public.users where email = lower($1)', [
-        request.body.email,
-      ]);
-      const user = found.rows[0];
-      if (!user) return generic;
-
-      const recent = await query(
-        `select count(*)::int as n from public.password_resets
-          where user_id = $1 and created_at > now() - make_interval(secs => $2::int)`,
-        [user.id, RESET_COOLDOWN_SECONDS],
-      );
-      if (recent.rows[0].n > 0) return generic;
-
-      const token = crypto.randomBytes(32).toString('base64url');
-      await query(
-        `insert into public.password_resets (user_id, token_hash, expires_at)
-         values ($1, $2, now() + make_interval(mins => $3::int))`,
-        [user.id, hashToken(token), RESET_MINUTES],
-      );
-
-      const base = (process.env.APP_URL || process.env.CORS_ORIGIN || '').replace(/\/$/, '');
-      try {
+      // Always answers at once; the lookup and the email happen after, so timing reveals nothing.
+      const email = request.body.email;
+      void (async () => {
+        const found = await query('select id, email from public.users where email = lower($1)', [email]);
+        const user = found.rows[0];
+        if (!user) return;
+        const recent = await query(
+          `select count(*)::int as n from public.password_resets
+            where user_id = $1 and created_at > now() - make_interval(secs => $2::int)`,
+          [user.id, RESET_COOLDOWN_SECONDS],
+        );
+        if (recent.rows[0].n > 0) return;
+        const token = crypto.randomBytes(32).toString('base64url');
+        await query(
+          `insert into public.password_resets (user_id, token_hash, expires_at)
+           values ($1, $2, now() + make_interval(mins => $3::int))`,
+          [user.id, hashToken(token), RESET_MINUTES],
+        );
+        const base = (process.env.APP_URL || process.env.CORS_ORIGIN || '').replace(/\/$/, '');
         await sendResetEmail(user.email, `${base}/reset-password?token=${token}`);
-      } catch (err) {
-        request.log.error(err, 'password reset email failed');
-      }
-      return generic;
+      })().catch((err) => request.log.error(err, 'password reset failed'));
+      return { ok: true };
     },
   );
 
@@ -287,6 +284,13 @@ export default async function authRoutes(app) {
   });
 
   app.post('/logout', async (request, reply) => {
+    // Revoke this token too, so a copied cookie stops working. Best effort: logging out must never fail.
+    try {
+      await request.jwtVerify();
+      await query('update public.users set token_version = token_version + 1 where id = $1', [request.user.sub]);
+    } catch {
+      /* no valid session: just clear the cookie */
+    }
     reply.clearCookie('token', { path: '/' });
     return { ok: true };
   });
@@ -304,7 +308,7 @@ export default async function authRoutes(app) {
       const m = jpegDataUrl.exec(request.body.image);
       const bytes = m ? Buffer.from(m[1], 'base64') : null;
       const isJpeg = bytes && bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-      if (!isJpeg) return reply.code(400).send({ error: 'Choose a JPEG or PNG photo.' });
+      if (!isJpeg) return reply.code(400).send({ error: 'Choose a JPEG photo.' });
       if (bytes.length > MAX_AVATAR_BYTES) return reply.code(400).send({ error: 'That photo is too large.' });
       await query('update public.users set avatar = $2 where id = $1', [request.user.sub, request.body.image]);
       return { ok: true };

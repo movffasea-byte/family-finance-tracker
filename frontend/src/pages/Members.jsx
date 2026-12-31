@@ -5,7 +5,7 @@ import { Avatar, ErrorNote, Loading } from '../components.jsx';
 import { useLoad } from '../hooks.js';
 
 export default function Members() {
-  const { household, user } = useAuth();
+  const { household, user, refresh } = useAuth();
   const base = `/households/${household.id}/members`;
   const isAdmin = household.role === 'admin';
   const { data, error, loading, reload } = useLoad(() => api(base), [household.id]);
@@ -34,6 +34,17 @@ export default function Members() {
     try {
       await api(`${base}/${m.id}`, { method: 'DELETE' });
       reload();
+    } catch (err) {
+      setFormError(err.message);
+    }
+  };
+
+  const leave = async () => {
+    if (!window.confirm(`Leave ${household.name}? You will lose access to its money until an admin adds you back.`)) return;
+    setFormError('');
+    try {
+      await api(`${base}/${user.id}`, { method: 'DELETE' });
+      await refresh();
     } catch (err) {
       setFormError(err.message);
     }
@@ -91,6 +102,7 @@ export default function Members() {
       ) : (
         <p className="status">Only admins can add or remove members.</p>
       )}
+      {data && <button type="button" className="btn-quiet" onClick={leave}>Leave this household</button>}
     </>
   );
 }

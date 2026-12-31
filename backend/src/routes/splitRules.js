@@ -9,7 +9,7 @@ const ruleSchema = {
   properties: {
     pocketId: uuid,
     method: { type: 'string', enum: ['fixed', 'percent'] },
-    value: { type: 'number', exclusiveMinimum: 0 },
+    value: { type: 'number', exclusiveMinimum: 0, maximum: 1e12 },
   },
 };
 

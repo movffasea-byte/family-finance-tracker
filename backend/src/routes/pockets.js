@@ -7,7 +7,7 @@ const kinds = ['bill', 'savings', 'goal', 'emergency', 'spending'];
 const fields = {
   name: { type: 'string', minLength: 1, maxLength: 60 },
   kind: { type: 'string', enum: kinds },
-  targetAmount: { type: 'number', exclusiveMinimum: 0 },
+  targetAmount: { type: 'number', exclusiveMinimum: 0, maximum: 1e12 },
   sortOrder: { type: 'integer', minimum: -100000, maximum: 100000 },
   deadline: { type: 'string', format: 'date' },
   locked: { type: 'boolean' },

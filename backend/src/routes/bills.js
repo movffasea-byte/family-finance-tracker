@@ -6,7 +6,7 @@ import { monthlyReserve, nextDueDate, daysBetween, lagosToday, isoDate } from '.
 const fields = {
   pocketId: uuid,
   name: { type: 'string', minLength: 1, maxLength: 100 },
-  amount: { type: 'number', exclusiveMinimum: 0 },
+  amount: { type: 'number', exclusiveMinimum: 0, maximum: 1e12 },
   frequency: { type: 'string', enum: ['monthly', 'yearly'] },
   dueDay: { type: 'integer', minimum: 1, maximum: 31 },
   dueMonth: { type: 'integer', minimum: 1, maximum: 12 },

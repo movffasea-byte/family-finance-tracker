@@ -49,7 +49,7 @@ export default async function budgetRoutes(app) {
             categoryId: uuid,
             month: { type: 'integer', minimum: 1, maximum: 12 },
             year: { type: 'integer', minimum: 2000, maximum: 2100 },
-            amount: { type: 'number', exclusiveMinimum: 0 },
+            amount: { type: 'number', exclusiveMinimum: 0, maximum: 1e12 },
           },
         },
       },

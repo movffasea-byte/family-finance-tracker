@@ -4,10 +4,22 @@ import { plaidReady, syncTransactions } from './plaid.js';
 import { notifyHousehold } from './notify.js';
 
 const LOOKBACK_DAYS = 14;
+const MAX_PAGES = 50;
+const running = new Set(); // connections being synced right now (one process), so a manual and the hourly sync don't overlap
 
 // Pulls new activity for one connection and saves each incoming deposit as a pending proposal.
 // Money in Plaid's feed is negative. Pending items are skipped until they post. Returns how many deposits were proposed.
 export async function syncConnection(connectionId, log) {
+  if (running.has(connectionId)) return 0;
+  running.add(connectionId);
+  try {
+    return await syncOne(connectionId, log);
+  } finally {
+    running.delete(connectionId);
+  }
+}
+
+async function syncOne(connectionId, log) {
   const { rows } = await query(
     `select c.id, c.household_id as "householdId", c.access_token_enc as token, c.sync_cursor as cursor,
             c.created_at as "createdAt", h.currency
@@ -23,23 +35,28 @@ export async function syncConnection(connectionId, log) {
   let cursor = c.cursor;
   let proposed = 0;
   try {
-    for (;;) {
+    for (let pages = 0; pages < MAX_PAGES; pages++) {
       const page = await syncTransactions(accessToken, cursor);
       const deposits = page.added.filter(
-        (t) => !t.pending && t.amount < 0 && t.date >= earliest && (!t.iso_currency_code || t.iso_currency_code === c.currency),
+        (t) => !t.pending && Number.isFinite(t.amount) && t.amount < 0 && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && typeof t.transaction_id === 'string' && t.date >= earliest && (!t.iso_currency_code || t.iso_currency_code === c.currency),
       );
       const gone = page.removed.map((t) => t.transaction_id);
       await withTransaction(async (client) => {
         for (const t of deposits) {
           const { rowCount } = await client.query(
             `insert into public.proposed_deposits (household_id, connection_id, plaid_txn_id, amount, occurred_on, description)
-             values ($1, $2, $3, $4, $5, $6) on conflict (plaid_txn_id) do nothing`,
-            [c.householdId, c.id, t.transaction_id, -t.amount, t.date, (t.merchant_name || t.name || '').slice(0, 300) || null],
+             select $1, $2, $3, $4, $5, $6
+              where not exists (
+                select 1 from public.proposed_deposits d
+                 where d.household_id = $1 and d.connection_id <> $2 and d.amount = $4 and d.occurred_on = $5
+                   and d.description is not distinct from $6)
+             on conflict (plaid_txn_id) do nothing`,
+            [c.householdId, c.id, t.transaction_id, Math.round(-t.amount * 100) / 100, t.date, (t.merchant_name || t.name || '').slice(0, 300) || null],
           );
           proposed += rowCount;
         }
         if (gone.length)
-          await client.query("update public.proposed_deposits set status = 'dismissed' where plaid_txn_id = any($1) and status = 'pending'", [gone]);
+          await client.query("update public.proposed_deposits set status = 'dismissed' where connection_id = $2 and plaid_txn_id = any($1) and status = 'pending'", [gone, c.id]);
         await client.query('update public.bank_connections set sync_cursor = $2, last_synced_at = now() where id = $1', [c.id, page.next_cursor]);
       });
       cursor = page.next_cursor;

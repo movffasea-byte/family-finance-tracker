@@ -26,6 +26,7 @@ export default async function householdRoutes(app) {
   app.post(
     '/',
     {
+      config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
       schema: {
         body: {
           type: 'object',
@@ -42,6 +43,8 @@ export default async function householdRoutes(app) {
     async (request, reply) => {
       const { name, currency, country } = request.body;
       const out = await withTransaction(async (client) => {
+        // One creation per user at a time, so two quick requests can't both pass the limit.
+        await client.query('select pg_advisory_xact_lock(hashtext($1))', [request.user.sub]);
         const { rows: mine } = await client.query('select count(*)::int as n from public.memberships where user_id = $1', [request.user.sub]);
         if (mine[0].n >= MAX_HOUSEHOLDS) return { code: 400, body: { error: `You can be in up to ${MAX_HOUSEHOLDS} households.` } };
         const { rows } = await client.query(
@@ -125,6 +128,7 @@ export default async function householdRoutes(app) {
   app.post(
     '/:id/members',
     {
+      config: { rateLimit: { max: 20, timeWindow: '1 hour' } },
       schema: {
         params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } },
         body: {
@@ -164,7 +168,7 @@ export default async function householdRoutes(app) {
     },
   );
 
-  // Admin removes a member. The last admin can't be removed.
+  // Admin removes a member, or any member removes themselves (leaves). The last admin can't be removed.
   app.delete(
     '/:id/members/:userId',
     {
@@ -179,7 +183,7 @@ export default async function householdRoutes(app) {
       const { id, userId } = request.params;
       const mine = await roleOf(request.user.sub, id);
       if (!mine) return reply.code(404).send({ error: 'Household not found' });
-      if (mine !== 'admin') return reply.code(403).send({ error: 'Only admins can remove members' });
+      if (mine !== 'admin' && userId !== request.user.sub) return reply.code(403).send({ error: 'Only admins can remove members' });
 
       // Lock the household so two admins removing each other can't both pass the last-admin check.
       const out = await withTransaction(async (client) => {

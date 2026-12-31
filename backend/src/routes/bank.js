@@ -24,7 +24,7 @@ export default async function bankRoutes(app) {
     return { configured: ready(), connections: rows };
   });
 
-  app.post('/link-token', { schema: { params: householdParams } }, async (request, reply) => {
+  app.post('/link-token', { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { params: householdParams } }, async (request, reply) => {
     if (!ready()) return reply.code(503).send(notSetUp);
     const { link_token: linkToken } = await createLinkToken(request.user.sub);
     return { linkToken };
@@ -67,7 +67,7 @@ export default async function bankRoutes(app) {
     },
   );
 
-  app.post('/sync', { schema: { params: householdParams } }, async (request, reply) => {
+  app.post('/sync', { config: { rateLimit: { max: 30, timeWindow: '1 hour' } }, schema: { params: householdParams } }, async (request, reply) => {
     if (!ready()) return reply.code(503).send(notSetUp);
     const { rows } = await query("select id from public.bank_connections where household_id = $1 and status = 'active'", [request.params.householdId]);
     let proposed = 0;

@@ -98,7 +98,7 @@ export default async function allocationRoutes(app) {
                 type: 'object',
                 required: ['pocketId', 'amount'],
                 additionalProperties: false,
-                properties: { pocketId: uuid, amount: { type: 'number', exclusiveMinimum: 0 } },
+                properties: { pocketId: uuid, amount: { type: 'number', exclusiveMinimum: 0, maximum: 1e12 } },
               },
             },
           },

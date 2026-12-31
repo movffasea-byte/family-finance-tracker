@@ -20,7 +20,7 @@ import bankRoutes from './routes/bank.js';
 import { reportError } from './lib/sentry.js';
 
 export function buildApp() {
-  const app = Fastify({ logger: true, trustProxy: true });
+  const app = Fastify({ logger: true, trustProxy: Number(process.env.TRUST_PROXY_HOPS ?? 1) });
 
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET is required and must be at least 32 characters');
 
@@ -40,6 +40,17 @@ export function buildApp() {
   // Responses hold private money data: never let a browser or proxy cache them.
   app.addHook('onSend', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
+  });
+
+  // Money has at most two decimals everywhere (schemas already cap the size).
+  app.addHook('preHandler', async (request, reply) => {
+    const b = request.body;
+    if (!b || typeof b !== 'object') return;
+    for (const key of ['amount', 'targetAmount']) {
+      const v = b[key];
+      if (typeof v === 'number' && Math.round(v * 100) / 100 !== v)
+        return reply.code(400).send({ error: 'Use at most two decimal places for money.' });
+    }
   });
 
   app.register(cors, { origin: process.env.CORS_ORIGIN, credentials: true });

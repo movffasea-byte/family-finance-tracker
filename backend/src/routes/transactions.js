@@ -5,7 +5,7 @@ import { notifyHousehold } from '../lib/notify.js';
 
 const fields = {
   type: { type: 'string', enum: ['income', 'expense'] },
-  amount: { type: 'number', exclusiveMinimum: 0 },
+  amount: { type: 'number', exclusiveMinimum: 0, maximum: 1e12 },
   categoryId: uuid,
   pocketId: { type: ['string', 'null'], format: 'uuid' },
   description: { type: 'string', maxLength: 300 },

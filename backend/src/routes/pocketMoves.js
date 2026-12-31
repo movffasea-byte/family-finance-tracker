@@ -64,7 +64,7 @@ export default async function pocketMoveRoutes(app) {
           properties: {
             fromPocketId: nullableUuid,
             toPocketId: nullableUuid,
-            amount: { type: 'number', exclusiveMinimum: 0 },
+            amount: { type: 'number', exclusiveMinimum: 0, maximum: 1e12 },
             note: { type: 'string', maxLength: 200 },
             kind: { type: 'string', enum: ['transfer', 'cover'], default: 'transfer' },
           },
