@@ -128,3 +128,52 @@ test('without server setup the routes say so', async () => {
     process.env.BANK_TOKEN_KEY = key;
   }
 });
+
+test('statement upload proposes only money in, skips repeats on re-upload, and is admin only', async () => {
+  const csv = [
+    'Account Name,Ada Obi',
+    'Account Number,0123456789',
+    '',
+    'Transaction Date,Value Date,Narration,Debit,Credit,Balance',
+    '05-Jan-2026,05-Jan-2026,SALARY JAN,,"350,000.00","400,000.00"',
+    '06/01/2026,06/01/2026,POS PURCHASE,"12,500.00",,"387,500.00"',
+    '07/01/2026,07/01/2026,TRANSFER FROM CHIDI,,"20,000.50","407,500.50"',
+    '07/01/2026,07/01/2026,TRANSFER FROM CHIDI,,"20,000.50","427,501.00"',
+  ].join('\n');
+  const send = (who = api, extra = {}) => who('POST', `${h}/statement`, { csv, since: '2026-01-01', ...extra });
+
+  assert.equal((await send(memberApi)).statusCode, 403);
+
+  const first = await send();
+  assert.equal(first.statusCode, 200);
+  const body = JSON.parse(first.body);
+  assert.equal(body.found, 3);
+  assert.equal(body.added, 3);
+
+  const again = JSON.parse((await send()).body);
+  assert.equal(again.added, 0);
+  assert.equal(again.skippedAsRepeats, 3);
+
+  const { rows } = await pool.query(
+    "select amount::float8 as amount, occurred_on::text as d, source from public.proposed_deposits where household_id = $1 order by amount desc, occurred_on",
+    [admin.householdId],
+  );
+  assert.deepEqual(rows.map((r) => r.amount), [350000, 20000.5, 20000.5]);
+  assert.equal(rows[0].d, '2026-01-05');
+  assert.equal(rows[0].source, 'statement');
+
+  const old = JSON.parse((await send(api, { since: '2026-01-06' })).body);
+  assert.equal(old.skippedAsOld, 1);
+});
+
+test('a statement with unknown columns asks for a mapping, and the mapping works', async () => {
+  const csv = ['When,Who,In,Out', '2026-02-01,Mum,5000,', '2026-02-02,Shop,,300'].join('\n');
+  const first = await api('POST', `${h}/statement`, { csv, since: '2026-01-01' });
+  assert.equal(first.statusCode, 422);
+  const info = JSON.parse(first.body);
+  assert.deepEqual(info.headers, ['When', 'Who', 'In', 'Out']);
+  const ok = await api('POST', `${h}/statement`, {
+    csv, since: '2026-01-01', mapping: { headerRow: info.headerRow, date: 0, credit: 2, description: 1 },
+  });
+  assert.equal(JSON.parse(ok.body).added, 1);
+});

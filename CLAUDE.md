@@ -30,7 +30,7 @@ Household money tracker (income, expenses, budgets, savings goals) for families.
 - Phase 4 is a research document only: `docs/real-money-research.md`. No provider SDKs, keys or transfer code are added until the owner signs off on it.
 
 ## Bank deposits, sessions and monitoring
-- Read-only bank link (Plaid, Transactions product only, `PLAID_ENV=production` on the free trial): `routes/bank.js` (admin only), `lib/plaid.js` (plain HTTPS, test hook `setPlaidCaller`), `lib/bankSync.js` (hourly, proposes settled incoming deposits only), `lib/secretBox.js` (AES-256-GCM for the stored token, key `BANK_TOKEN_KEY`). Approving a proposed deposit creates an income transaction. The app never moves money.
+- Read-only bank link (Plaid, Transactions product only, `PLAID_ENV=production` on the free trial): `routes/bank.js` (admin only), `lib/plaid.js` (plain HTTPS, test hook `setPlaidCaller`), `lib/bankSync.js` (hourly, proposes settled incoming deposits only), `lib/secretBox.js` (AES-256-GCM for the stored token, key `BANK_TOKEN_KEY`). Statement upload (`POST /bank/statement`, `lib/statement.js`, admin only, CSV read in the browser and sent as text) proposes money-in rows the same way, with a per-row fingerprint (`import_key`) so re-uploads never double up; for banks with no live link (Nigeria). Approving a proposed deposit creates an income transaction. The app never moves money.
 - Sessions: JWT carries `tv`, compared with `users.token_version` in `authenticateAny`; password reset and `POST /auth/logout-all` bump it. The frontend signs out after 10 idle minutes (`auth.jsx`).
 - Monitoring: `/health/ready` checks the database; `lib/sentry.js` is on only when `SENTRY_DSN` is set; CI is `.github/workflows/ci.yml`.
 

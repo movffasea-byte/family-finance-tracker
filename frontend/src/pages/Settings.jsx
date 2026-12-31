@@ -6,6 +6,7 @@ import { CURRENCY_OPTIONS } from '../format.js';
 import { COUNTRY_OPTIONS } from '../savingsApps.js';
 import { PushToggle } from './Alerts.jsx';
 import BankConnect from './BankConnect.jsx';
+import StatementUpload from './StatementUpload.jsx';
 
 const COUNTRY_FOR = { NGN: 'NG', USD: 'US', GBP: 'GB', GHS: 'GH', KES: 'KE', ZAR: 'ZA', EUR: 'ZZ' };
 
@@ -166,6 +167,7 @@ export default function Settings() {
         )}
       </form>
       <BankConnect />
+      {household.role === 'admin' && <StatementUpload />}
       <PushToggle />
       <NewHousehold />
       <SignOutEverywhere />
