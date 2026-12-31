@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { pdfToCreditsCsv } from '../pdfStatement.js';
 
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
@@ -19,7 +20,12 @@ export default function StatementUpload() {
     setNote('');
     setError('');
     try {
-      const csv = await file.text();
+      let csv;
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+        const read = await pdfToCreditsCsv(file);
+        if (!read.count) throw new Error('No money-in rows were found in that PDF. If it is a different layout, send a CSV or tell me the bank.');
+        csv = read.csv;
+      } else csv = await file.text();
       const body = { csv, since };
       if (map) body.mapping = { headerRow: map.headerRow, date: map.date, credit: map.credit, description: map.description };
       const res = await api(`/households/${household.id}/bank/statement`, { method: 'POST', body });
@@ -51,13 +57,13 @@ export default function StatementUpload() {
     <section>
       <h2>Upload a statement</h2>
       <p className="sub">
-        For banks without a live link. Download a CSV statement from your bank, choose it here, and the money coming in shows up
+        For banks without a live link. Download a statement (PDF or CSV) from your bank, choose it here, and the money coming in shows up
         in Approvals. Uploading again later is safe: deposits already seen are skipped. Amounts are read as {household.currency}.
       </p>
       <form onSubmit={submit} className="stack">
         <label>
-          Statement file (CSV)
-          <input type="file" accept=".csv,.txt,text/csv" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setMapping(null); setNote(''); setError(''); }} />
+          Statement file (PDF or CSV)
+          <input type="file" accept=".pdf,.csv,.txt,application/pdf,text/csv" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setMapping(null); setNote(''); setError(''); }} />
         </label>
         <label>
           Only deposits from
