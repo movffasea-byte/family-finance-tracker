@@ -120,3 +120,32 @@ test('a member can leave a household, and logging out revokes the session', asyn
   assert.equal(out.statusCode, 200);
   assert.equal((await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie: m.cookie } })).statusCode, 401);
 });
+
+test('passkey routes: setup needs a session, login challenges are single use, bad assertions are refused, sign-out-everywhere removes passkeys', async () => {
+  assert.equal((await app.inject({ method: 'POST', url: '/auth/passkeys/register/options' })).statusCode, 401);
+  assert.equal((await app.inject({ method: 'GET', url: '/auth/passkeys' })).statusCode, 401);
+
+  const reg = await api('POST', '/auth/passkeys/register/options');
+  assert.equal(reg.statusCode, 200);
+  const regBody = JSON.parse(reg.body);
+  assert.equal(regBody.authenticatorSelection.userVerification, 'required');
+  assert.equal(regBody.authenticatorSelection.authenticatorAttachment, 'platform');
+
+  const opt = JSON.parse((await app.inject({ method: 'POST', url: '/auth/passkeys/login/options' })).body);
+  const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: opt.challenge, origin: 'http://localhost' })).toString('base64url');
+  const bogus = { response: { id: 'nope', response: { clientDataJSON, authenticatorData: 'AA', signature: 'AA' } } };
+  const send = () => app.inject({ method: 'POST', url: '/auth/passkeys/login/verify', payload: bogus });
+  assert.equal((await send()).statusCode, 401);
+  assert.equal((await send()).statusCode, 401); // the challenge was used up by the first try
+  const left = await pool.query('select count(*)::int as n from public.webauthn_challenges where purpose = $1 and challenge = $2', ['login', opt.challenge]);
+  assert.equal(left.rows[0].n, 0);
+
+  await pool.query(
+    "insert into public.passkeys (user_id, credential_id, public_key) values ($1, 'cred-1', 'AAAA')",
+    [admin.userId],
+  );
+  assert.equal(JSON.parse((await api('GET', '/auth/passkeys')).body).passkeys.length, 1);
+  assert.equal((await api('POST', '/auth/logout-all')).statusCode, 200);
+  const n = await pool.query('select count(*)::int as n from public.passkeys where user_id = $1', [admin.userId]);
+  assert.equal(n.rows[0].n, 0);
+});

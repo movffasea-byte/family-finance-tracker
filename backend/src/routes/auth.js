@@ -4,6 +4,7 @@ import { pool, query } from '../db.js';
 import { sendResetEmail, sendVerificationEmail } from '../email.js';
 import { createFailureLimiter } from '../lib/rateLimit.js';
 import { CURRENCIES, DEFAULT_CURRENCY } from '../lib/currency.js';
+import passkeyRoutes from './passkeys.js';
 
 const RESET_MINUTES = 30;
 const RESET_COOLDOWN_SECONDS = 60;
@@ -31,6 +32,7 @@ export default async function authRoutes(app) {
     const token = app.jwt.sign({ sub: user.id, tv: user.token_version ?? 0 }, { expiresIn: '7d' });
     reply.setCookie('token', token, cookieOptions);
   };
+  app.register(passkeyRoutes, { prefix: '/passkeys', issueToken });
 
   // Stores a fresh verification token and emails the link. Email failures are logged, not thrown.
   const sendVerification = async (user, log) => {
@@ -211,6 +213,7 @@ export default async function authRoutes(app) {
           'update public.users set password_hash = $2, token_version = token_version + 1, email_verified_at = coalesce(email_verified_at, now()) where id = $1',
           [userId, passwordHash],
         );
+        await client.query('delete from public.passkeys where user_id = $1', [userId]);
         await client.query(
           'update public.password_resets set used_at = now() where user_id = $1 and used_at is null',
           [userId],
@@ -322,6 +325,7 @@ export default async function authRoutes(app) {
   // Ends every session on every device (this one too).
   app.post('/logout-all', { onRequest: [app.authenticateAny] }, async (request, reply) => {
     await query('update public.users set token_version = token_version + 1 where id = $1', [request.user.sub]);
+    await query('delete from public.passkeys where user_id = $1', [request.user.sub]);
     reply.clearCookie('token', { path: '/' });
     return { ok: true };
   });

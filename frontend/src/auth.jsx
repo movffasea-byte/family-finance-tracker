@@ -1,3 +1,4 @@
+import { loginWithPasskey } from './passkeys.js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { setCurrency } from './format.js';
@@ -111,6 +112,13 @@ export function AuthProvider({ children }) {
     await loadSession();
   };
 
+  const loginPasskey = async () => {
+    await loginWithPasskey();
+    setIdleOut(false);
+    markActive();
+    await loadSession();
+  };
+
   const register = async (fields) => {
     await api('/auth/register', { method: 'POST', body: fields });
     await loadSession();
@@ -123,6 +131,6 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, idleOut, login, register, logout, switchHousehold, refresh: loadSession }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ ...state, idleOut, login, loginPasskey, register, logout, switchHousehold, refresh: loadSession }}>{children}</AuthContext.Provider>
   );
 }

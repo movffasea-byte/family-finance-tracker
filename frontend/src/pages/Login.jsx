@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { PasswordField } from '../components.jsx';
+import { hasPasskeyHere, passkeysSupported } from '../passkeys.js';
 
 const KEY = 'fft-email';
 const savedEmail = () => {
@@ -9,7 +10,7 @@ const savedEmail = () => {
 };
 
 export default function Login() {
-  const { user, login, idleOut } = useAuth();
+  const { user, login, loginPasskey, idleOut } = useAuth();
   const [form, setForm] = useState(() => ({ email: savedEmail(), password: '' }));
   const [remembered, setRemembered] = useState(() => Boolean(savedEmail()));
   const [error, setError] = useState('');
@@ -31,11 +32,26 @@ export default function Login() {
     }
   };
 
+  const unlock = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await loginPasskey();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="auth">
       <img className="auth-logo" src="/logo.png" alt="Family Finance Tracker" width="200" height="218" />
       <h1>Log in</h1>
       {idleOut && <p className="status" role="status">You were signed out after 10 minutes of inactivity. Log in again to continue.</p>}
+      {passkeysSupported() && hasPasskeyHere() && (
+        <button type="button" className="btn" disabled={busy} onClick={unlock}>Unlock with fingerprint or face</button>
+      )}
       <form onSubmit={submit}>
         {remembered ? (
           <>
