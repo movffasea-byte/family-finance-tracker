@@ -7,6 +7,57 @@ import { COUNTRY_OPTIONS } from '../savingsApps.js';
 import { PushToggle } from './Alerts.jsx';
 import BankConnect from './BankConnect.jsx';
 
+const COUNTRY_FOR = { NGN: 'NG', USD: 'US', GBP: 'GB', GHS: 'GH', KES: 'KE', ZAR: 'ZA', EUR: 'ZZ' };
+
+// Starts another household, such as a personal one in Naira, and switches to it.
+function NewHousehold() {
+  const { switchHousehold, refresh } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: '', currency: 'NGN' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const { household } = await api('/households', {
+        method: 'POST',
+        body: { name: form.name.trim(), currency: form.currency, country: COUNTRY_FOR[form.currency] },
+      });
+      switchHousehold(household.id);
+      await refresh();
+      navigate('/');
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <section>
+      <h2>New household</h2>
+      <p className="sub">Keep a separate set of pockets, for example your own savings in Naira. Switch between households at the top of any page.</p>
+      <form onSubmit={submit}>
+        <label>
+          Name
+          <input required maxLength={80} placeholder="e.g. Abraham personal" value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <label>
+          Currency
+          <select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })}>
+            {CURRENCY_OPTIONS.map((c) => (
+              <option key={c.code} value={c.code}>{c.label}</option>
+            ))}
+          </select>
+        </label>
+        {error && <p className="field-error" role="alert">{error}</p>}
+        <button type="submit" className="btn" disabled={busy}>{busy ? 'Creating…' : 'Create household'}</button>
+      </form>
+    </section>
+  );
+}
+
 function SignOutEverywhere() {
   const { logout } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -67,6 +118,7 @@ export default function Settings() {
         <p>Banks: {household.banks || 'Not set'}</p>
         <p className="status">Only an admin can change these.</p>
         <PushToggle />
+        <NewHousehold />
         <SignOutEverywhere />
       </>
     );
@@ -115,6 +167,7 @@ export default function Settings() {
       </form>
       <BankConnect />
       <PushToggle />
+      <NewHousehold />
       <SignOutEverywhere />
     </>
   );

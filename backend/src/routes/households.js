@@ -4,6 +4,8 @@ import { requireMember, requireAdmin } from '../plugins/membership.js';
 import { CURRENCIES } from '../lib/currency.js';
 import { COUNTRIES } from '../lib/countries.js';
 
+const MAX_HOUSEHOLDS = 5;
+
 export default async function householdRoutes(app) {
   app.addHook('onRequest', app.authenticate);
 
@@ -19,6 +21,39 @@ export default async function householdRoutes(app) {
     );
     return { households: rows };
   });
+
+  // Starts another household (for example a personal one in another currency). The caller becomes its admin.
+  app.post(
+    '/',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['name', 'currency'],
+          additionalProperties: false,
+          properties: {
+            name: { type: 'string', minLength: 1, maxLength: 80 },
+            currency: { type: 'string', enum: CURRENCIES },
+            country: { type: 'string', enum: COUNTRIES },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { name, currency, country } = request.body;
+      const out = await withTransaction(async (client) => {
+        const { rows: mine } = await client.query('select count(*)::int as n from public.memberships where user_id = $1', [request.user.sub]);
+        if (mine[0].n >= MAX_HOUSEHOLDS) return { code: 400, body: { error: `You can be in up to ${MAX_HOUSEHOLDS} households.` } };
+        const { rows } = await client.query(
+          'insert into public.households (name, currency, country) values ($1, $2, $3) returning id, name, currency, country, banks',
+          [name.trim(), currency, country ?? null],
+        );
+        await client.query("insert into public.memberships (user_id, household_id, role) values ($1, $2, 'admin')", [request.user.sub, rows[0].id]);
+        return { code: 201, body: { household: { ...rows[0], role: 'admin' } } };
+      });
+      return reply.code(out.code).send(out.body);
+    },
+  );
 
   // Admin sets where the household lives, its banks and its currency. A currency change only relabels
   // the existing amounts; nothing is converted.
