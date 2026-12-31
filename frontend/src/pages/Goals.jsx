@@ -51,23 +51,19 @@ export default function Goals() {
       {error && <ErrorNote message={error} onRetry={reload} />}
       {data && goals.length === 0 && <Empty>No goals yet. Add one below, like a school fees fund or a new generator.</Empty>}
       {goals.length > 0 && (
-        <ul className="rows">
+        <ul className="pgrid">
           {goals.map((g) => {
             const pct = Math.max(0, Math.min(100, (g.balance / g.targetAmount) * 100));
             return (
-              <li key={g.id} className="row">
-                <div className="row-main">
-                  <span>
-                    <Link to={`/pockets/${g.id}`}>{g.name}</Link>
-                    {g.deadline && <span className="sub">By {shortDate(g.deadline)}</span>}
-                  </span>
-                  <span>{money(g.balance)}{g.targetAmount ? ` of ${money(g.targetAmount)}` : ''}</span>
-                </div>
+              <li key={g.id} className="pcard pcard-goal">
+                <Link to={`/pockets/${g.id}`} className="pcard-name">{g.name}</Link>
+                <span className="pcard-sub">{g.deadline ? `By ${shortDate(g.deadline)}` : 'No deadline'}</span>
                 {g.targetAmount && (
                   <div className="bar" role="img" aria-label={`${Math.round(pct)}% saved for ${g.name}`}>
                     <span style={{ width: `${pct}%` }} />
                   </div>
                 )}
+                <span className="pcard-amount">{money(g.balance)}{g.targetAmount ? <small> of {money(g.targetAmount)}</small> : null}</span>
               </li>
             );
           })}

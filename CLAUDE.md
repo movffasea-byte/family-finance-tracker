@@ -17,7 +17,7 @@ Household money tracker (income, expenses, budgets, savings goals) for families.
 - Validate request bodies and params with Fastify JSON schema. Return 404 (not 403) for households the caller isn't in.
 - Money is `numeric` in the database and returned as numbers via `::float8`.
 - Frontend pages fetch with `useLoad` and call the backend through `src/api.js`. Every page handles loading, error and empty states. Mobile-first.
-- Design: flat fintech look (Chime-style Home, OnePay-style pocket cards): off-white page, white surfaces with a hairline border, white bottom tab bar on phones, a green deposit card for new bank deposits, pockets as gradient cards coloured by kind (bill purple, spending blue, savings lime, goal and emergency teal), palette from the logo (teal brand, purple accent and links). Money in is green (`--pos`). Syne headings, Inter body, outline icons on the nav tabs (`src/icons.jsx`), CSS-only motion that respects reduced motion. Keep the teal hero card on Home as the one bold element.
+- Design: flat fintech look (Chime-style Home, OnePay-style pocket cards): off-white page, white surfaces with a hairline border, white bottom tab bar on phones (Home, Pockets, a raised centre + button that opens Transactions, Approvals, More; the desktop rail keeps every link; `pages/More.jsx` holds the rest), a green deposit card for new bank deposits, pockets as gradient cards coloured by kind (bill purple, spending blue, savings lime, goal and emergency teal), palette from the logo (teal brand, purple accent and links). Money in is green (`--pos`). Syne headings, Inter body, outline icons on the nav tabs (`src/icons.jsx`), CSS-only motion that respects reduced motion. Keep the teal hero card on Home as the one bold element.
 
 ## Envelope budgeting (plan: `docs/envelope-budgeting-plan.md`)
 - Phase 1 (pockets and the ledger) is built. Pocket balances and Ready to assign are never stored: `backend/src/lib/ledger.js` computes them from `transactions` and `pocket_moves`. Income lands in Ready to assign; expenses may name a `pocketId`.
@@ -28,6 +28,11 @@ Household money tracker (income, expenses, budgets, savings goals) for families.
 - Phase 3 (guardrails) is built: bills with monthly reserves (`lib/bills.js`), safe to spend, cover moves (`kind: 'cover'`), locked pockets (moves out become `pending` for 24 hours; only `done` moves count in `ledger.js`; admin confirms, anyone cancels), and goals are goal-kind pockets (`savings_goals` is kept as `savings_goals_legacy`). Opening moves do not touch Ready to assign.
 - Never call `reply.send` inside `withTransaction`: return `{ code, body }` and send after it commits, so clients never see a success before the data is committed.
 - Phase 4 is a research document only: `docs/real-money-research.md`. No provider SDKs, keys or transfer code are added until the owner signs off on it.
+
+## Bank deposits, sessions and monitoring
+- Read-only bank link (Plaid, Transactions product only, `PLAID_ENV=production` on the free trial): `routes/bank.js` (admin only), `lib/plaid.js` (plain HTTPS, test hook `setPlaidCaller`), `lib/bankSync.js` (hourly, proposes settled incoming deposits only), `lib/secretBox.js` (AES-256-GCM for the stored token, key `BANK_TOKEN_KEY`). Approving a proposed deposit creates an income transaction. The app never moves money.
+- Sessions: JWT carries `tv`, compared with `users.token_version` in `authenticateAny`; password reset and `POST /auth/logout-all` bump it. The frontend signs out after 10 idle minutes (`auth.jsx`).
+- Monitoring: `/health/ready` checks the database; `lib/sentry.js` is on only when `SENTRY_DSN` is set; CI is `.github/workflows/ci.yml`.
 
 ## Not built yet
 - Inviting members to a household, showing who created a transaction, clearing optional fields (description, deadline) once set, role limits (any member can currently edit and delete).

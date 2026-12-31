@@ -139,13 +139,18 @@ export default function Transactions() {
           {txs.data.transactions.map((t) => (
             <li key={t.id} className="row tx">
               <div className="row-main">
-                <span>
+                <span className="lead">
+                  <span className={`avatar ${t.type === 'income' ? 'avatar-in' : ''}`} aria-hidden="true">
+                    {(t.description || catName(t.categoryId) || (t.type === 'income' ? 'I' : 'E')).charAt(0).toUpperCase()}
+                  </span>
+                  <span>
                   {t.description || catName(t.categoryId) || (t.type === 'income' ? 'Income' : 'Expense')}
                   <span className="sub">
                     {shortDate(t.occurredOn)}
                     {catName(t.categoryId) && t.description ? ` · ${catName(t.categoryId)}` : ''}
                     {t.pocketName ? ` · from ${t.pocketName}` : ''}
                     {t.createdByName ? ` · ${t.createdByName}` : ''}
+                  </span>
                   </span>
                 </span>
                 <span className={t.type === 'income' ? 'pos' : 'neg'}>

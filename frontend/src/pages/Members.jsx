@@ -50,9 +50,12 @@ export default function Members() {
           {data.members.map((m) => (
             <li key={m.id} className="row tx">
               <div className="row-main">
-                <span>
-                  {m.name}{m.id === user.id ? ' (you)' : ''}
-                  <span className="sub">{m.email}</span>
+                <span className="lead">
+                  <span className="avatar" aria-hidden="true">{m.name.charAt(0).toUpperCase()}</span>
+                  <span>
+                    {m.name}{m.id === user.id ? ' (you)' : ''}
+                    <span className="sub">{m.email}</span>
+                  </span>
                 </span>
                 <span>{m.role === 'admin' ? 'Admin' : 'Member'}</span>
               </div>

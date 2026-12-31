@@ -22,6 +22,7 @@ import Goals from './pages/Goals.jsx';
 import Members from './pages/Members.jsx';
 import Settings from './pages/Settings.jsx';
 import Alerts from './pages/Alerts.jsx';
+import More from './pages/More.jsx';
 
 // Nav link to Approvals with a count of splits waiting. Refreshes when the page changes.
 function ApprovalsLink({ householdId }) {
@@ -64,11 +65,13 @@ function Shell() {
         <p className="brand">Family Finance</p>
         <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>
         <NavLink to="/pockets"><Icon name="pockets" /><span>Pockets</span></NavLink>
-        <NavLink to="/transactions"><Icon name="transactions" /><span>Transactions</span></NavLink>
+        <NavLink to="/transactions" className="nav-plus nav-mob" aria-label="Add a transaction"><Icon name="plus" /></NavLink>
+        <NavLink to="/transactions" className="nav-desk"><Icon name="transactions" /><span>Transactions</span></NavLink>
         <ApprovalsLink householdId={household?.id} />
-        <NavLink to="/budgets"><Icon name="budgets" /><span>Budgets</span></NavLink>
-        <NavLink to="/goals"><Icon name="goals" /><span>Goals</span></NavLink>
-        <NavLink to="/members"><Icon name="members" /><span>Members</span></NavLink>
+        <NavLink to="/budgets" className="nav-desk"><Icon name="budgets" /><span>Budgets</span></NavLink>
+        <NavLink to="/goals" className="nav-desk"><Icon name="goals" /><span>Goals</span></NavLink>
+        <NavLink to="/members" className="nav-desk"><Icon name="members" /><span>Members</span></NavLink>
+        <NavLink to="/more" className="nav-mob"><Icon name="more" /><span>More</span></NavLink>
       </nav>
       <main className="main">
         <header className="topbar">
@@ -173,6 +176,7 @@ export default function App() {
         <Route path="members" element={<Members />} />
         <Route path="settings" element={<Settings />} />
         <Route path="alerts" element={<Alerts />} />
+        <Route path="more" element={<More />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
