@@ -19,6 +19,26 @@ export default function Dashboard() {
     [household.id],
   );
   const bills = useLoad(() => api(`/households/${household.id}/bills/upcoming?days=14`), [household.id]);
+  const isAdmin = household.role === 'admin';
+  const base = `/households/${household.id}`;
+  const deposits = useLoad(() => (isAdmin ? api(`${base}/bank/deposits`) : Promise.resolve(null)), [household.id]);
+  const pockets = useLoad(() => api(`${base}/pockets`), [household.id]);
+  const [depositBusy, setDepositBusy] = useState(false);
+  const [depositError, setDepositError] = useState('');
+  const newDeposits = deposits.data?.deposits ?? [];
+  const approveDeposit = async (id) => {
+    setDepositBusy(true);
+    setDepositError('');
+    try {
+      await api(`${base}/bank/deposits/${id}/approve`, { method: 'POST' });
+      reload();
+    } catch (err) {
+      setDepositError(err.message);
+    } finally {
+      setDepositBusy(false);
+      deposits.reload();
+    }
+  };
   const pending = waiting.data?.allocations.length ?? 0;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -31,6 +51,20 @@ export default function Dashboard() {
   return (
     <>
       <h1 className="greeting">{greeting}, {user.name.split(' ')[0]}</h1>
+      {newDeposits.length > 0 && (
+        <section className="deposit-card" aria-label="New deposit">
+          <p className="deposit-label">New deposit</p>
+          <p className="deposit-amount">+{money(newDeposits[0].amount)}</p>
+          <p className="deposit-sub">
+            {newDeposits[0].description ?? 'Deposit'} · {shortDate(newDeposits[0].occurredOn)}
+            {newDeposits.length > 1 && <> · <Link to="/approvals">{newDeposits.length - 1} more</Link></>}
+          </p>
+          <button type="button" className="deposit-btn" disabled={depositBusy} onClick={() => approveDeposit(newDeposits[0].id)}>
+            {depositBusy ? 'Adding…' : 'Approve as income'}
+          </button>
+          {depositError && <p className="deposit-error" role="alert">{depositError}</p>}
+        </section>
+      )}
       <MonthNav period={period} onChange={setPeriod} />
       {loading && <Loading />}
       {error && <ErrorNote message={error} onRetry={reload} />}
@@ -74,6 +108,29 @@ export default function Dashboard() {
               </p>
             </div>
           </section>
+
+          {pockets.data?.pockets.length > 0 && (
+            <section aria-label="Your pockets">
+              <div className="section-head">
+                <h2>Pockets</h2>
+                <Link to="/pockets">See all</Link>
+              </div>
+              <ul className="pcards">
+                {pockets.data.pockets.map((p) => {
+                  const pct = p.targetAmount ? Math.max(0, Math.min(100, (p.balance / p.targetAmount) * 100)) : null;
+                  return (
+                    <li key={p.id}>
+                      <Link to={`/pockets/${p.id}`} className={`pcard pcard-${p.kind}`}>
+                        <span className="pcard-name">{p.name}</span>
+                        <span className="pcard-sub">{pct !== null ? `${Math.round(pct)}% of ${money(p.targetAmount)}` : p.kind === 'bill' ? 'Bill' : 'Spending'}</span>
+                        <span className="pcard-amount">{money(p.balance)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           {data.overspent.length > 0 && (
             <section aria-label="Overspent pockets">

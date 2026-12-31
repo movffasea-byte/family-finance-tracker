@@ -224,12 +224,12 @@ export default function Pockets() {
                 {isAdmin ? 'Add one below, such as Rent or Savings.' : 'An admin can add them.'}
               </Empty>
             ) : (
-              <ul className="rows">
+              <ul className="pgrid">
                 {data.pockets.map((p) => {
                   const pct = p.targetAmount ? Math.max(0, Math.min(100, (p.balance / p.targetAmount) * 100)) : null;
                   return (
-                    <li key={p.id} className="row">
-                      <div className="row-main">
+                    <li key={p.id} className={`pcard pcard-${p.kind}`}>
+                      <div className="pcard-head">
                         <span>
                           <Link to={`/pockets/${p.id}`}>{p.name}</Link>
                           <span className="sub">
@@ -239,7 +239,7 @@ export default function Pockets() {
                             {p.targetAmount ? ` · target ${money(p.targetAmount)}` : ''}
                           </span>
                         </span>
-                        <span className={p.balance < 0 ? 'neg' : ''}>{money(p.balance)}</span>
+                        <span className={`pcard-amount ${p.balance < 0 ? 'neg' : ''}`}>{money(p.balance)}</span>
                       </div>
                       {pct !== null && (
                         <div className="bar" role="img" aria-label={`${Math.round(pct)}% of target for ${p.name}`}>
