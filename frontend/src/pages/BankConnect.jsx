@@ -76,7 +76,7 @@ export default function BankConnect() {
   };
 
   return (
-    <section>
+    <section className="panel">
       <h2>Bank deposits</h2>
       <p className="sub">Read-only. The app sees incoming deposits so you can approve them as income. It can never move money.</p>
       {loading && <Loading />}

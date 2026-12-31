@@ -121,10 +121,21 @@ a { color: var(--link); }
 .row { padding: 0.9rem 0; border-bottom: 1px solid var(--row-line); }
 .rows > .row:last-child { border-bottom: 0; }
 .row-main { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.row-main > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .row-main > span:last-child { white-space: nowrap; font-weight: 500; }
+.row-main > .pair { white-space: normal; text-align: right; }
 .sub { display: block; font-size: 0.8125rem; color: var(--muted); font-weight: 400; }
-.tx { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.tx .row-main { flex: 1; }
+.tx { display: flex; align-items: flex-start; gap: 0.75rem; }
+.tx-body { flex: 1; min-width: 0; }
+.tx-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.tx-title { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.tx-amt { flex: none; white-space: nowrap; font-weight: 600; }
+.tx-meta { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.tx-meta .sub { min-width: 0; overflow-wrap: anywhere; }
+.tx-del { flex: none; font: 500 0.8125rem var(--body); min-height: 36px; padding: 0 0.5rem; border: 0; background: transparent; color: var(--muted); border-radius: 8px; cursor: pointer; }
+.tx-del:hover { color: var(--neg); background: var(--hover); }
+.tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0; }
+.tools input[type='search'], .tools input[type='month'] { width: auto; flex: 1 1 9rem; min-height: 44px; }
 .pos { color: var(--pos); }
 .neg { color: var(--neg); }
 
@@ -305,7 +316,8 @@ body { overscroll-behavior-y: contain; }
   display: flex; flex-direction: column; gap: 0.2rem; min-height: 8.5rem; padding: 1rem 1.1rem; border-radius: 24px; color: #fff; text-decoration: none;
   background: linear-gradient(135deg, var(--teal), var(--teal-lite));
 }
-.pcards .pcard { width: 9.5rem; min-height: 8.25rem; }
+.pcards .pcard { width: 10.5rem; min-height: 8.25rem; }
+.pcards .pcard-amount { font-size: 1.05rem; }
 .pcard-bill { background: linear-gradient(135deg, var(--purple), var(--purple-lite)); }
 .pcard-spending { background: linear-gradient(135deg, var(--blue), var(--blue-lite)); }
 .pcard-savings { background: linear-gradient(135deg, var(--lime-deep), #6aae1f); }
@@ -405,3 +417,21 @@ body { overscroll-behavior-y: contain; }
 .ny-title { font: 700 1rem var(--display); color: var(--ink); }
 .ny-sub { font-size: 0.875rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .sparkle { animation: none; opacity: 0.8; } }
+
+/* Pocket card actions: one compact row */
+.pcard-actions { display: flex; gap: 0.25rem; margin-top: 0.6rem; padding-top: 0.35rem; border-top: 1px solid rgba(255, 255, 255, 0.28); }
+.pcard-actions .btn-quiet { color: #fff; width: auto; flex: 1; min-height: 40px; padding: 0.3rem 0.25rem; }
+
+.ready-card { margin: 0 0 0.75rem; padding: 1rem 1.1rem; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); }
+.ready-label { margin: 0; font-size: 0.875rem; color: var(--muted); }
+.ready-amount { margin: 0.1rem 0 0.15rem; font: 700 clamp(1.6rem, 8vw, 2rem) var(--display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums lining-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
+.chips a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass); color: var(--link); font: 600 0.875rem var(--body); text-decoration: none; }
+.chips a:hover { background: var(--hover); }
+
+/* Settings and Profile: each topic is its own card */
+.panel { margin: 0 0 1rem; padding: 1rem 1.1rem; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); }
+.panel > h2:first-child { margin-top: 0; }
+.panel .rows { box-shadow: none; border-radius: 12px; }
+input[type='file'] { padding: 0.5rem; }
+input[type='file']::file-selector-button { margin-right: 0.75rem; padding: 0.5rem 0.9rem; border: 0; border-radius: 999px; background: var(--teal-soft); color: var(--teal-text); font: 600 0.875rem var(--body); cursor: pointer; }

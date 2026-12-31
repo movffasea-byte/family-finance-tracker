@@ -53,7 +53,7 @@ function PasskeySection() {
   };
 
   return (
-    <section>
+    <section className="panel">
       <h2>Fingerprint or face unlock</h2>
       <p className="sub">Use this phone's fingerprint or face instead of typing your password. Your password still works, and the app never sees your fingerprint.</p>
       {loading && <Loading />}
@@ -114,7 +114,7 @@ export default function Profile() {
   return (
     <>
       <h1>Profile</h1>
-      <section className="profile">
+      <section className="profile panel">
         <Avatar person={user} size={112} className="avatar-xl" />
         <p className="profile-name">{user.name}</p>
         <p className="sub">{user.email}</p>

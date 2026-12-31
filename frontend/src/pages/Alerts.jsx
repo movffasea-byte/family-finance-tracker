@@ -57,7 +57,7 @@ export function PushToggle() {
   };
 
   return (
-    <section>
+    <section className="panel">
       <h2>Phone alerts</h2>
       <p>{on ? 'This device gets alerts even when the app is closed.' : 'Get alerts on this device even when the app is closed.'}</p>
       {error && <p className="field-error" role="alert">{error}</p>}

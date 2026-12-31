@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading } from '../components.jsx';
@@ -19,6 +19,10 @@ export default function Transactions() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [splitFor, setSplitFor] = useState(null);
+  const [params] = useSearchParams();
+  const [adding, setAdding] = useState(params.has('add'));
+  const [search, setSearch] = useState('');
+  const [month, setMonth] = useState('');
 
   const cats = useLoad(() => api(`${base}/categories`), [household.id]);
   const txs = useLoad(
@@ -47,6 +51,7 @@ export default function Transactions() {
         },
       });
       setForm({ ...blank(), type: form.type });
+      setAdding(false);
       if (form.type === 'income') setSplitFor({ id: created.transaction.id, amount: created.transaction.amount });
       txs.reload();
     } catch (err) {
@@ -70,7 +75,10 @@ export default function Transactions() {
     <>
       <h1>Transactions</h1>
 
-      <form className="entry" onSubmit={submit}>
+      {!adding && (
+        <button type="button" className="btn" onClick={() => setAdding(true)}>Add a transaction</button>
+      )}
+      {adding && <form className="entry" onSubmit={submit}>
         <div className="seg" role="group" aria-label="Type">
           {['expense', 'income'].map((t) => (
             <button key={t} type="button" aria-pressed={form.type === t}
@@ -119,7 +127,8 @@ export default function Transactions() {
         <button type="submit" className="btn" disabled={busy}>
           {busy ? 'Saving…' : `Add ${form.type}`}
         </button>
-      </form>
+        <button type="button" className="btn-quiet" onClick={() => { setAdding(false); setFormError(''); }}>Cancel</button>
+      </form>}
 
       {splitFor && <SplitSheet income={splitFor} onDone={() => setSplitFor(null)} />}
 
@@ -131,42 +140,61 @@ export default function Transactions() {
         ))}
       </div>
 
+      <div className="tools">
+        <input type="search" placeholder="Search notes, categories, pockets" aria-label="Search transactions"
+          value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input type="month" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        {(search || month) && <button type="button" className="btn-quiet" onClick={() => { setSearch(''); setMonth(''); }}>Clear</button>}
+      </div>
+
       {txs.loading && <Loading />}
       {txs.error && <ErrorNote message={txs.error} onRetry={txs.reload} />}
       {txs.data && txs.data.transactions.length === 0 && <Empty>Nothing recorded yet. Add your first transaction above.</Empty>}
-      {txs.data && txs.data.transactions.length > 0 && (
-        <ul className="rows">
-          {txs.data.transactions.map((t) => (
-            <li key={t.id} className="row tx">
-              <div className="row-main">
-                <span className="lead">
+      {txs.data && txs.data.transactions.length > 0 && (() => {
+        const q = search.trim().toLowerCase();
+        const shown = txs.data.transactions.filter((t) => {
+          if (month && !t.occurredOn.startsWith(month)) return false;
+          if (!q) return true;
+          return [t.description, catName(t.categoryId), t.pocketName, t.createdByName].some((v) => v && v.toLowerCase().includes(q));
+        });
+        if (!shown.length) return <Empty>Nothing matches. Clear the search or pick another month.</Empty>;
+        return (
+          <>
+            <ul className="rows">
+              {shown.map((t) => (
+                <li key={t.id} className="row tx">
                   <span className={`avatar ${t.type === 'income' ? 'avatar-in' : ''}`} aria-hidden="true">
                     {(t.description || catName(t.categoryId) || (t.type === 'income' ? 'I' : 'E')).charAt(0).toUpperCase()}
                   </span>
-                  <span>
-                  {t.description || catName(t.categoryId) || (t.type === 'income' ? 'Income' : 'Expense')}
-                  <span className="sub">
-                    {shortDate(t.occurredOn)}
-                    {catName(t.categoryId) && t.description ? ` · ${catName(t.categoryId)}` : ''}
-                    {t.pocketName ? ` · from ${t.pocketName}` : ''}
-                    {t.createdByName ? ` · ${t.createdByName}` : ''}
-                  </span>
-                  </span>
-                </span>
-                <span className={t.type === 'income' ? 'pos' : 'neg'}>
-                  {t.type === 'income' ? '+' : '−'}{money(t.amount)}
-                </span>
-              </div>
-              {canChange(t) && (
-                <button type="button" className="btn-quiet" onClick={() => remove(t.id)}
-                  aria-label={`Delete transaction of ${money(t.amount)}`}>
-                  Delete
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                  <div className="tx-body">
+                    <div className="tx-top">
+                      <span className="tx-title">{t.description || catName(t.categoryId) || (t.type === 'income' ? 'Income' : 'Expense')}</span>
+                      <span className={`tx-amt ${t.type === 'income' ? 'pos' : 'neg'}`}>
+                        {t.type === 'income' ? '+' : '−'}{money(t.amount)}
+                      </span>
+                    </div>
+                    <div className="tx-meta">
+                      <span className="sub">
+                        {shortDate(t.occurredOn)}
+                        {catName(t.categoryId) && t.description ? ` · ${catName(t.categoryId)}` : ''}
+                        {t.pocketName ? ` · from ${t.pocketName}` : ''}
+                        {t.createdByName ? ` · ${t.createdByName}` : ''}
+                      </span>
+                      {canChange(t) && (
+                        <button type="button" className="tx-del" onClick={() => remove(t.id)}
+                          aria-label={`Delete transaction of ${money(t.amount)}`}>
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {txs.data.transactions.length >= 100 && <p className="hint">Showing the latest 100.</p>}
+          </>
+        );
+      })()}
     </>
   );
 }

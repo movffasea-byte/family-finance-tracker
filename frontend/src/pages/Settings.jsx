@@ -35,7 +35,7 @@ function NewHousehold() {
     }
   };
   return (
-    <section>
+    <section className="panel">
       <h2>New household</h2>
       <p className="sub">Keep a separate set of pockets, for example your own savings in Naira. Switch between households at the top of any page.</p>
       <form onSubmit={submit}>
@@ -69,7 +69,7 @@ function SignOutEverywhere() {
     await logout();
   };
   return (
-    <section>
+    <section className="panel">
       <h2>Sessions</h2>
       <p className="sub">Lost a phone or used a shared computer? End every session, then log in again here.</p>
       <button type="button" className="btn-quiet" disabled={busy} onClick={go}>Log out of all devices</button>
@@ -131,7 +131,7 @@ export default function Settings() {
       {firstTime && (
         <p>Two quick answers let the app suggest places to keep your savings. You can change them later.</p>
       )}
-      <form onSubmit={submit}>
+      <form onSubmit={submit} className="panel">
         <label>
           Country
           <select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })}>

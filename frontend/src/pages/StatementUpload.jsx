@@ -54,7 +54,7 @@ export default function StatementUpload() {
   const pick = (key) => (e) => setMapping((m) => ({ ...m, [key]: Number(e.target.value) }));
 
   return (
-    <section>
+    <section className="panel">
       <h2>Upload a statement</h2>
       <p className="sub">
         For banks without a live link. Download a statement (PDF or CSV) from your bank, choose it here, and the money coming in shows up

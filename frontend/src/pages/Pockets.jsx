@@ -126,18 +126,20 @@ export default function Pockets() {
       {error && <ErrorNote message={error} onRetry={reload} />}
       {data && (
         <>
-          <section aria-label="Ready to assign">
-            <h2>Ready to assign</h2>
-            <p className="row-main">
-              <span>Money that has come in but has no job yet</span>
-              <span className={data.readyToAssign < 0 ? 'neg' : ''}>{money(data.readyToAssign)}</span>
-            </p>
+          <section aria-label="Ready to assign" className="ready-card">
+            <p className="ready-label">Ready to assign</p>
+            <p className={`ready-amount ${data.readyToAssign < 0 ? 'neg' : ''}`}>{money(data.readyToAssign)}</p>
+            <p className="sub">Money that has come in but has no job yet</p>
           </section>
+          <nav className="chips" aria-label="Pocket tools">
+            <Link to="/split-rules">Split rules</Link>
+            <Link to="/approvals">Approvals</Link>
+            <Link to="/bills">Bills</Link>
+          </nav>
 
           {formError && <p className="field-error" role="alert">{formError}</p>}
 
           {note && <p role="status">{note}</p>}
-          <p><Link to="/split-rules">Split rules</Link> · <Link to="/approvals">Approvals</Link> · <Link to="/bills">Bills</Link></p>
 
           {data.pockets.some((p) => p.balance < 0) && (
             <section aria-label="Overspent pockets">
@@ -247,7 +249,7 @@ export default function Pockets() {
                         </div>
                       )}
                       {isAdmin && (
-                        <>
+                        <div className="pcard-actions">
                           <button type="button" className="btn-quiet" disabled={busy} onClick={() => toggleLock(p)}
                             aria-label={`${p.locked ? 'Unlock' : 'Lock'} ${p.name}`}>
                             {p.locked ? 'Unlock' : 'Lock'}
@@ -260,7 +262,7 @@ export default function Pockets() {
                             aria-label={`Archive ${p.name}`}>
                             Archive
                           </button>
-                        </>
+                        </div>
                       )}
                     </li>
                   );

@@ -130,7 +130,7 @@ function Shell() {
             <span className="nav-me-sub">{household?.name ?? 'No household'}</span>
           </span>
         </NavLink>
-        <NavLink to="/transactions" className="nav-add"><Icon name="plus" /><span>Add a transaction</span></NavLink>
+        <NavLink to="/transactions?add=1" className="nav-add"><Icon name="plus" /><span>Add a transaction</span></NavLink>
         <MenuLink to="/" end icon="home" label="Home" />
         <MenuGroup id="money" icon="pockets" title="Money" open={group === 'money'} onToggle={() => toggle('money')} count={approvals}>
           <MenuLink to="/pockets" icon="pockets" label="Pockets" />

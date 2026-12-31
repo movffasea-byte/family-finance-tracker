@@ -194,7 +194,7 @@ export default function Dashboard() {
                     <li key={c.categoryId} className="row">
                       <div className="row-main">
                         <span>{c.name}</span>
-                        <span className={over ? 'neg' : ''}>
+                        <span className={`pair ${over ? 'neg' : ''}`}>
                           {money(c.spent)} of {money(c.budget)}
                         </span>
                       </div>

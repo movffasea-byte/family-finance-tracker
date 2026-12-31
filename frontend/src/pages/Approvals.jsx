@@ -6,7 +6,7 @@ import { useLoad } from '../hooks.js';
 import { money } from '../format.js';
 
 export default function Approvals() {
-  const { household } = useAuth();
+  const { household, user } = useAuth();
   const isAdmin = household.role === 'admin';
   const base = `/households/${household.id}`;
   const { data, error, loading, reload } = useLoad(() => api(`${base}/allocations?status=proposed`), [household.id]);
@@ -54,6 +54,25 @@ export default function Approvals() {
     }
   };
 
+  // A deposit that names you (two parts of your name) is probably money moved between your own accounts.
+  const nameParts = (user?.name ?? '').toLowerCase().split(/\s+/).filter((w) => w.length >= 3);
+  const looksOwn = (d) => {
+    const text = (d.description ?? '').toLowerCase();
+    return nameParts.length >= 2 && nameParts.filter((w) => text.includes(w)).length >= 2;
+  };
+  const dismissOwn = async () => {
+    const mine = deposits.data.deposits.filter(looksOwn);
+    if (!window.confirm(`Dismiss ${mine.length} deposit(s) that look like transfers from your own accounts? They will not count as income.`)) return;
+    setActionError('');
+    try {
+      for (const d of mine) await api(`${base}/bank/deposits/${d.id}/dismiss`, { method: 'POST' });
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      deposits.reload();
+    }
+  };
+
   const decideDeposit = async (id, action) => {
     setBusyId(id);
     setActionError('');
@@ -74,11 +93,16 @@ export default function Approvals() {
         <section>
           <h2>New deposits</h2>
           <p className="sub">Read from the bank. Approve to add it as income, then split it.</p>
+          {deposits.data.deposits.some(looksOwn) && (
+            <button type="button" className="btn-quiet" onClick={dismissOwn}>
+              Dismiss {deposits.data.deposits.filter(looksOwn).length} that look like your own transfers
+            </button>
+          )}
           <ul className="rows">
             {deposits.data.deposits.map((d) => (
               <li key={d.id} className="row">
                 <div className="row-main">
-                  <span>{d.description ?? 'Deposit'}<span className="sub">{d.occurredOn}</span></span>
+                  <span>{d.description ?? 'Deposit'}<span className="sub">{d.occurredOn}{looksOwn(d) ? ' · Looks like your own account' : ''}</span></span>
                   <span>{money(d.amount)}</span>
                 </div>
                 <div className="budget-form">
