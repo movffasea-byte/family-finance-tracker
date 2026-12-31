@@ -3,9 +3,15 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { PasswordField } from '../components.jsx';
 
+const KEY = 'fft-email';
+const savedEmail = () => {
+  try { return localStorage.getItem(KEY) || ''; } catch { return ''; }
+};
+
 export default function Login() {
   const { user, login, idleOut } = useAuth();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const [form, setForm] = useState(() => ({ email: savedEmail(), password: '' }));
+  const [remembered, setRemembered] = useState(() => Boolean(savedEmail()));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -17,6 +23,7 @@ export default function Login() {
     setError('');
     try {
       await login(form.email, form.password);
+      try { localStorage.setItem(KEY, form.email.trim().toLowerCase()); } catch { /* private mode: just ask next time */ }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -30,11 +37,25 @@ export default function Login() {
       <h1>Log in</h1>
       {idleOut && <p className="status" role="status">You were signed out after 10 minutes of inactivity. Log in again to continue.</p>}
       <form onSubmit={submit}>
-        <label>
-          Email
-          <input type="email" autoComplete="email" required value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        </label>
+        {remembered ? (
+          <>
+            <p className="sub">
+              Logging in as <strong>{form.email}</strong>{' '}
+              <button type="button" className="btn-quiet" onClick={() => {
+                try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+                setForm({ email: '', password: '' });
+                setRemembered(false);
+              }}>Not you?</button>
+            </p>
+            <input type="email" autoComplete="username" value={form.email} readOnly hidden />
+          </>
+        ) : (
+          <label>
+            Email
+            <input type="email" autoComplete="email" required value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </label>
+        )}
         <PasswordField label="Password" autoComplete="current-password" value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })} />
         <p className="forgot"><Link to="/forgot-password">Forgot password?</Link></p>
