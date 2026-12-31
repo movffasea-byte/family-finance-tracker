@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { monthName } from './format.js';
 
 // Password input with a Show/Hide toggle.
@@ -139,5 +139,35 @@ export function Avatar({ person, size = 40, className = '' }) {
     <img className={`avatar avatar-img ${className}`} style={style} src={person.avatar} alt="" />
   ) : (
     <span className={`avatar ${className}`} style={style} aria-hidden="true">{(person?.name ?? '?').charAt(0).toUpperCase()}</span>
+  );
+}
+
+const CONFETTI_COLORS = ['#e8b730', '#14b8a6', '#a78bfa', '#38bdf8', '#8cd13c'];
+
+// A short burst of confetti, played once. It starts after the launch screen and removes itself.
+export function Confetti() {
+  const [show, setShow] = useState(true);
+  const pieces = useMemo(
+    () => Array.from({ length: 44 }, (_, i) => ({
+      left: Math.random() * 100,
+      delay: 1.5 + Math.random() * 0.9,
+      dur: 2.4 + Math.random() * 1.6,
+      size: 6 + Math.random() * 7,
+      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      spin: 360 + Math.random() * 540,
+    })),
+    [],
+  );
+  useEffect(() => {
+    const t = setTimeout(() => setShow(false), 6500);
+    return () => clearTimeout(t);
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="confetti" aria-hidden="true">
+      {pieces.map((p, i) => (
+        <span key={i} style={{ left: `${p.left}%`, width: p.size, height: p.size * 1.6, background: p.color, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`, '--spin': `${p.spin}deg` }} />
+      ))}
+    </div>
   );
 }

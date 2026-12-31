@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { Empty, ErrorNote, Loading, MonthNav } from '../components.jsx';
 import { currentPeriod, useLoad } from '../hooks.js';
 import { money, shortDate } from '../format.js';
+import { newYearSeason } from '../season.js';
 
 export default function Dashboard() {
   const { household, user } = useAuth();
@@ -41,7 +42,8 @@ export default function Dashboard() {
   };
   const pending = waiting.data?.allocations.length ?? 0;
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const season = newYearSeason();
+  const greeting = season.active ? 'Happy New Year' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const dueBills = bills.data?.bills ?? [];
   const uncovered = dueBills.filter((b) => !b.funded).length;
 
@@ -64,6 +66,12 @@ export default function Dashboard() {
           </button>
           {depositError && <p className="deposit-error" role="alert">{depositError}</p>}
         </section>
+      )}
+      {season.active && (
+        <Link to="/goals" className="ny-card">
+          <span className="ny-title">New year, new plan</span>
+          <span className="ny-sub">Set a goal for {season.year}</span>
+        </Link>
       )}
       <MonthNav period={period} onChange={setPeriod} />
       {loading && <Loading />}

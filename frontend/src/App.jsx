@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import { api } from './api.js';
-import { Avatar, Loading, PullToRefresh } from './components.jsx';
+import { Avatar, Confetti, Loading, PullToRefresh } from './components.jsx';
+import { claimConfetti, newYearSeason } from './season.js';
 import Icon from './icons.jsx';
 import { useLoad } from './hooks.js';
 import Login from './pages/Login.jsx';
@@ -80,6 +81,10 @@ function Shell() {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [group, setGroup] = useState(() => groupFor(pathname));
+  const [celebrate] = useState(() => {
+    const season = newYearSeason();
+    return season.active && claimConfetti(season.year);
+  });
   const menuRef = useRef(null);
   const approvals = useApprovalsCount(household?.id);
   const unread = useUnreadCount();
@@ -115,6 +120,7 @@ function Shell() {
   return (
     <div className="shell">
       <PullToRefresh />
+      {celebrate && <Confetti />}
       {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
       <nav id="sidemenu" ref={menuRef} tabIndex={-1} className={`nav${menuOpen ? ' nav-open' : ''}`} aria-label="Main">
         <NavLink to="/profile" className="nav-me">
@@ -169,6 +175,7 @@ function Shell() {
 // Launch screen: the logo shows big, then flies into the top-bar logo (a shared element) as the screen fades.
 function Splash() {
   const { loading } = useAuth();
+  const season = newYearSeason();
   const [phase, setPhase] = useState(() =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'gone' : 'show');
   const startedAt = useRef(Date.now());
@@ -212,6 +219,10 @@ function Splash() {
         style={fly ? { transform: `translate(${fly.x}px, ${fly.y}px) scale(${fly.scale})` } : undefined}
       />
       <p className="splash-name">Family Finance</p>
+      {season.active && <p className="splash-ny">Happy New Year {season.year}</p>}
+      {season.active && <span className="sparkle sparkle-a" />}
+      {season.active && <span className="sparkle sparkle-b" />}
+      {season.active && <span className="sparkle sparkle-c" />}
     </div>
   );
 }
