@@ -287,7 +287,9 @@ body { overscroll-behavior-y: contain; }
 .splash-leave { pointer-events: none; }
 .splash-leave::before { opacity: 0; }
 .splash-fade .splash-logo { opacity: 0; transform: scale(0.9); transition: opacity 0.4s, transform 0.4s; }
-.splash-leave .splash-name { opacity: 0; }
+.splash-leave .splash-name, .splash-leave .splash-ny { opacity: 0; }
+.splash-ny { transition: opacity 0.25s; }
+.splash-leave .sparkle { animation: none; opacity: 0; transition: opacity 0.25s; }
 @keyframes splash-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* Rounded logo corners (the image has a square white background) */
